@@ -196,6 +196,10 @@ test("on a page in Hebrew or Arabic the pieces of a line may stand from right to
   reads(pieces, line(0, "3 / 5"), false);
 });
 
+test("characters that take no room do not count", () => {
+  for (const [a, b] of [["foo/\u200Bbar", "foo/bar"], ["Kranken\u00ADhaus", "Krankenhaus"], ["\u2068Ada\u2069 left", "Ada left"], ["\u2714\uFE0E Done", "\u2714 Done"]]) reads([{ text: a }], [{ text: b }]);
+});
+
 test("the port gets the same moments as the original", () => {
   const steps = ["click go", "wait 5s", "type hi", "press Enter", "hover go", "press x"].map(parseStep);
   const { events, looks } = script(steps, { go: { port: "run" } });

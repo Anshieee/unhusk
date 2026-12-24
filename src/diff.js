@@ -112,7 +112,9 @@ export function comparePixels(a, b, scale, ignore = []) {
   return { pixels: round((count / (W * H)) * 100), block: round(blocks[0]?.share ?? 0), line: round(line / scale), spot: round(spot / scale), blocks: blocks.slice(0, 5).map((k) => ({ ...k, share: round(k.share) })), map: { width: W, height: H, data: map } };
 }
 
-const written = (t) => t.text.normalize("NFC");
+/** Characters that take no room: where a word may break, which way it runs, how a sign is drawn. */
+const UNSEEN = /[\u00AD\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFE0E\uFE0F]/g;
+const written = (t) => t.text.normalize("NFC").replace(UNSEEN, "");
 /** `of` is the text that a word is in, `at` its place there, and `wide` about how wide it is. */
 const words = (list) => list.flatMap((t, of) => written(t).split(" ").filter(Boolean).map((word, at) => ({ word, rect: t.rect, of, at, wide: t.rect && (t.rect[2] * word.length) / written(t).length })));
 
