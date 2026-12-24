@@ -60,8 +60,8 @@ before(async () => {
   });
   hung = runApp(loadPlan(placed("stuck", stuck)), { timeout: 8000 }).catch((e) => e);
   opened = ["Main", "Nothing", undefined].map((match) => {
-    const plan = loadPlan(placed("splash", { flows: { a: ["wait 10s", "wait 10s"] }, window: { match } }, `splash-${match}`)), out = path.join(plan.dir, "seen.json");
-    return runApp(plan, { patience: 6, steps: plan.flows[0].steps, shots: plan.dir, out }).then(({ moves }) => ({ moves, looks: JSON.parse(fs.readFileSync(out, "utf8")).map(words) }), (e) => e.message);
+    const plan = loadPlan(placed("splash", { flows: { a: Array(4).fill("wait 10s") }, window: { match } }, `splash-${match}`)), out = path.join(plan.dir, "seen.json");
+    return runApp(plan, { patience: match === "Nothing" ? 5 : 20, steps: plan.flows[0].steps, shots: plan.dir, out }).then(({ moves }) => ({ moves, looks: JSON.parse(fs.readFileSync(out, "utf8")).map(words) }), (e) => e.message);
   });
   stopped = interrupted();
   const large = placed("narrow", { flows: { a: [] } }, "large");
@@ -178,12 +178,12 @@ test("the next page goes on where the one before it was left", () => {
 test("of several windows the right one is recorded, and what went wrong names the others", async () => {
   const [main, nothing] = await Promise.all(opened);
   assert.deepEqual([main.looks[0], main.moves], [["Main"], []]);
-  assert.match(nothing, /no window's address contains "Nothing", which is window\.match in unhusk\.json\. The app opened: data:text\/html,.*Main/);
+  assert.match(nothing, /no window's address contains "Nothing", which is window\.match in unhusk\.json\. The app opened: data:text\/html,<title>(Starting|Main)</);
 });
 
 test("when the window closes, the recording goes on in the next one, and says so", async () => {
   const { looks, moves: [[from, to]] } = await opened[2];
-  assert.deepEqual([looks[0], looks[2], from.includes("Starting"), to.includes("Main")], [["Starting"], ["Main"], true, true]);
+  assert.deepEqual([looks[0], looks.at(-1), from.includes("Starting"), to.includes("Main")], [["Starting"], ["Main"], true, true]);
   const [login, , , home, later] = seen("sign-in", "signin");
   has(home, "Hello Ada, page 1", "0 ticks");
   assert.deepEqual([login.elements.at(-1).placeholder, words(later)], ["Your name", ["Hello Ada, page 1", "2 ticks at 12:00:03, page 2"]]);

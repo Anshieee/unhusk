@@ -108,7 +108,9 @@ async function findWindow(match) {
     // One that no one sees may only work for another, which opens in a moment.
     quiet = loaded.length && !windows.some(loads) ? quiet + 1 : 0;
     if (quiet > 10) return loaded[0];
-    await nap(100);
+    // Time passes for the others. A splash screen may count down before it lets the app open the rest.
+    const others = windows.filter((w) => match && !loads(w) && !address(w).includes(match));
+    await Promise.all([nap(100), ...others.map((w) => pages.get(w.webContents).follow("advance(__unhusk.time() + 100, 50)"))]);
   }
   const some = right();
   if (some.length) return some.find((w) => w.isVisible()) ?? some[0]; // Something on its page never ends.
