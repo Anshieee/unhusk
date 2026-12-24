@@ -40,7 +40,7 @@ A pixel differs when its colour is outside everything the other picture has with
 
 The limits are in `unhusk.json` under `limits` (`pixels`, `block`, `line`, `spot`). `check` and the report say so when they are looser than usual.
 
-The result is tied to the recording and to the port's binary. `report` and `accept` refuse a result that is older than either.
+The result is tied to the recording, the port's binary, the limits and the acceptances. If one of them changed since, `report` and `accept` refuse it. A port that is built again while it is checked gives no result.
 
 ## Accepting
 

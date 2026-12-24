@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { accept, check, lastCheck } from "../src/check.js";
 import { loadPlan } from "../src/plan.js";
 import { report } from "../src/report.js";
@@ -71,6 +72,37 @@ test("an old result is not reported once something changed or failed", async () 
   assert.throws(() => report(p.plan()), /the port changed/);
   await assert.rejects(run(p, "crash"));
   assert.throws(() => report(p.plan()), /did not finish/);
+});
+
+test("a port that is built again while it is checked gives no result", async () => {
+  const p = project(), port = path.join(p.dir, "port.mjs");
+  fs.writeFileSync(port, `#!/usr/bin/env node
+import fs from "node:fs";
+fs.appendFileSync(import.meta.filename, "//\\n");
+await import(${JSON.stringify(pathToFileURL(path.join(import.meta.dirname, "fixtures/port.js")).href)});
+`, { mode: 0o755 });
+  p.edit((x) => (x.port.check = port));
+  await assert.rejects(run(p), /the port changed while it was checked/);
+  assert.throws(() => report(p.plan()), /did not finish/);
+});
+
+test("a result ends with the limits, the acceptances and the port it was made with", async () => {
+  const p = project();
+  p.edit((x) => (x.limits = { pixels: 100, block: 100, line: 1000, spot: 1000 }));
+  await run(p, "missing button");
+  p.edit((x) => delete x.limits);
+  assert.throws(() => report(p.plan()), /the limits changed/);
+  await run(p, "wrong colour");
+  // Each acceptance starts from the same check, so one must not end it for the next.
+  for (const id of ["help/0", "help/1"]) accept(p.plan(), id, "The new brand colour.");
+  await run(p, "wrong colour");
+  report(p.plan());
+  const file = path.join(p.dir, "accepted.json"), kept = JSON.parse(fs.readFileSync(file, "utf8"));
+  delete kept["help/1"];
+  fs.writeFileSync(file, JSON.stringify(kept));
+  assert.throws(() => report(p.plan()), /"help\/1" is no longer accepted/);
+  p.edit((x) => delete x.port);
+  assert.throws(() => report(p.plan()), /needs "port"/);
 });
 
 test("an acceptance does not cover another mistake in the same place", async () => {

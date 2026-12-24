@@ -29,8 +29,14 @@ function holds(plan, l, original, port, carets) {
   return close(original, a) && close(port, b) ? ok.reason : null;
 }
 
-export async function check(plan) {
+/** What the port is right now: its file and what it is started with. Null when it is not there. */
+function fingerprint(plan) {
   if (!plan.port?.check) throw new Problem('unhusk.json needs "port": { "check": "path/to/the/debug/build" }');
+  return fs.existsSync(plan.port.check) ? sha256(fs.readFileSync(plan.port.check) + JSON.stringify(plan.port.args)) : null;
+}
+
+export async function check(plan) {
+  const port = fingerprint(plan);
   const rec = openRecording(plan);
   // Until this check ends there is no result: a failed run must not leave an older green one.
   for (const f of ["looks", "check.json", "report.html"]) fs.rmSync(path.join(plan.results, f), { recursive: true, force: true });
@@ -52,10 +58,12 @@ export async function check(plan) {
     if (reason) l.reason = reason;
     return l;
   });
+  // A build that finished in between would get the result of the one before it.
+  if (!port || port !== fingerprint(plan)) throw new Problem("the port changed while it was checked. Run: unhusk check");
   const used = new Set(rec.flows.flatMap((f) => f.steps.map((s) => s.target)));
   const result = {
     version: 1, verdict: looks.some((l) => l.state === "different") ? "different" : "same", limits: plan.limits, loosened: Object.keys(LIMITS).filter((k) => plan.limits[k] > LIMITS[k]), window: plan.window,
-    recorded: { ...rec.lock.versions, platform: rec.lock.platform }, platform: `${process.platform}-${process.arch}`, made: { recording: rec.id, port: fingerprint(plan) }, looks,
+    recorded: { ...rec.lock.versions, platform: rec.lock.platform }, platform: `${process.platform}-${process.arch}`, made: { recording: rec.id, port }, looks,
     unused: Object.keys(plan.targets).filter((t) => !used.has(t)),
     hosts: rec.lock.hosts, functions: rec.lock.functions, unreached: rec.lock.unreached, errors: rec.lock.errors,
     effects: looks.flatMap((l) => l.effects.map((e) => ({ at: l.id, ...e }))),
@@ -64,15 +72,17 @@ export async function check(plan) {
   return result;
 }
 
-const fingerprint = (plan) => sha256(fs.readFileSync(plan.port.check) + JSON.stringify(plan.port.args ?? []));
-
-/** The last check, if it still describes this recording and this port. */
+/** The last check, if it still describes this recording, this port and what is allowed now. */
 export function lastCheck(plan) {
   const file = path.join(plan.results, "check.json");
   if (!fs.existsSync(file)) throw new Problem("nothing was checked yet, or the last check did not finish. Run: unhusk check");
   const r = readJson(file);
   if (r.made.recording !== openRecording(plan).id) throw new Problem("the recording changed since the last check. Run: unhusk check");
-  if (!fs.existsSync(plan.port.check) || r.made.port !== fingerprint(plan)) throw new Problem("the port changed since the last check. Run: unhusk check");
+  if (r.made.port !== fingerprint(plan)) throw new Problem("the port changed since the last check. Run: unhusk check");
+  if (JSON.stringify(r.limits) !== JSON.stringify(plan.limits)) throw new Problem("the limits changed since the last check. Run: unhusk check");
+  const kept = loadAccepted(plan);
+  const gone = r.looks.find((l) => l.state === "accepted" && (kept[l.id]?.reason !== l.reason || !["original", "port"].every((s) => fs.existsSync(keep(plan, l.id, s)))));
+  if (gone) throw new Problem(`"${gone.id}" is no longer accepted. Run: unhusk check`);
   return r;
 }
 
