@@ -47,5 +47,5 @@ export async function init(dir, app, force, log) {
   if (!seen.done.length) log(yellow(`Nothing in ${seen.address} can be clicked. If that is not the main window, set "window": { "match": … } in unhusk.json to a part of the main window's address, and run init again.`));
   if (Object.values(plan.flows).some((f) => f.length)) return;
   const flow = field ? `"add an item": ["click ${field}", "type Buy milk", "press Enter", "wait 1s"]` : `"press a button": ["click ${first ?? "NAME"}", "wait 1s"]`;
-  log(`Now write the flows that matter, for example:\n\n  ${flow}\n\nThen run: unhusk record`);
+  log(`Now write the flows that matter, for example:\n\n  ${flow}\n\nThen run: npx unhusk record`);
 }

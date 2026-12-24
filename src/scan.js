@@ -37,7 +37,7 @@ function imported(code) {
 }
 
 export function scan(app) {
-  if (!fs.existsSync(path.join(app, "package.json"))) throw new Problem(`${app} has no package.json`);
+  if (!fs.existsSync(path.join(app, "package.json"))) throw new Problem(`${app} has no package.json. Which app? npx unhusk scan path/to/electron-app`);
   const pkg = readJson(path.join(app, "package.json"));
   const found = new Map();
   const add = (kind, name, [status, rune, by], where) => {

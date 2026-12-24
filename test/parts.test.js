@@ -47,6 +47,7 @@ test("a plan with a mistake says which", () => {
   assert.throws(() => load("{"), /not valid JSON/);
   assert.throws(() => load({ flows: { a: [] } }), /needs "app"/);
   assert.throws(() => load({ app: "." }), /no "flows"/);
+  assert.throws(() => loadPlan(path.join(dir, "gone/unhusk.json")), /there is no .*gone.unhusk\.json\. Run: npx unhusk init/);
   assert.throws(() => load({ app: ".", flows: { a: ["click x"] } }), /"x", which is not in "targets"/);
   assert.throws(() => load({ app: ".", flows: { "a b": [], "a-b": [] } }), /"a b" and "a-b" would both be kept in the folder "a-b"/);
   const ok = { app: ".", flows: { a: [] } };

@@ -1,4 +1,5 @@
 // unhusk.json: what to run, what to click, how strict to be.
+import fs from "node:fs";
 import path from "node:path";
 import { Problem, readJson } from "./util.js";
 
@@ -53,7 +54,10 @@ function shape(value, fields, where) {
   }
 }
 
-export const loadPlan = (file) => asPlan(readJson(file), file);
+export function loadPlan(file) {
+  if (!fs.existsSync(file)) throw new Problem(`there is no ${file}. Run: npx unhusk init path/to/electron-app. If it is in another folder, name that with -C`);
+  return asPlan(readJson(file), file);
+}
 
 /** What unhusk.json says, with every path made whole and everything left out filled in. */
 export function asPlan(p, file) {

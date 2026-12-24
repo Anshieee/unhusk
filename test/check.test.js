@@ -225,7 +225,7 @@ test("a port that does not draw at the scale it was asked for is told so", async
 test("an edited recording, a changed plan and a changed app are refused, and what another unhusk recorded", async () => {
   let p = project();
   fs.writeFileSync(path.join(p.dir, "recording/lock.json"), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(p.dir, "recording/lock.json"), "utf8")), version: 1 }));
-  await assert.rejects(run(p), /made by another version of unhusk\. Run: unhusk record/);
+  await assert.rejects(run(p), /made by another version of unhusk\. Run: npx unhusk record/);
   p = project();
   fs.appendFileSync(path.join(p.dir, "recording/help/seen.json"), " ");
   await assert.rejects(run(p), /changed by hand: help\/seen\.json/);

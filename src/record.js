@@ -260,7 +260,7 @@ async function recordInto(folder, plan, log) {
     for (const [from, to] of done.moves) moves.add(`${from} closed during "${flow.name}", and the recording went on in ${to}`);
   }
   const now = sources(plan), was = new Set(before), is = new Set(now), changed = before.filter((l) => PART.test(l) && !is.has(l)).map(nameOf);
-  if (changed.length) throw new Problem(`the app changed while it was recorded: ${changed.slice(0, 3).join(", ")}. Run: unhusk record`);
+  if (changed.length) throw new Problem(`the app changed while it was recorded: ${changed.slice(0, 3).join(", ")}. Run: npx unhusk record`);
   const wrote = [...new Set([...was.symmetricDifference(is)].map(nameOf))];
   fs.rmSync(path.join(folder, "pid"));
   const unreached = Object.keys(ran).filter((k) => !ran[k]).sort(new Intl.Collator("en", { numeric: true }).compare);
@@ -281,14 +281,14 @@ async function recordInto(folder, plan, log) {
 export function openRecording(plan) {
   const file = path.join(plan.recording, "lock.json");
   const lock = fs.existsSync(file) ? readJson(file) : null;
-  if (!lock?.files) throw new Problem("there is no recording yet. Run: unhusk record");
-  if (lock.version !== VERSION) throw new Problem("the recording was made by another version of unhusk. Run: unhusk record");
+  if (!lock?.files) throw new Problem("there is no recording yet. Run: npx unhusk record");
+  if (lock.version !== VERSION) throw new Problem("the recording was made by another version of unhusk. Run: npx unhusk record");
   const now = hashes(plan.recording);
   const changed = [...new Set([...Object.keys(now), ...Object.keys(lock.files)])].filter((f) => now[f] !== lock.files[f]);
-  if (changed.length) throw new Problem(`the recording was changed by hand: ${changed.slice(0, 5).join(", ")}. Run: unhusk record`);
-  if (lock.plan !== sha256(planKey(plan))) throw new Problem("unhusk.json changed since the recording. Run: unhusk record");
+  if (changed.length) throw new Problem(`the recording was changed by hand: ${changed.slice(0, 5).join(", ")}. Run: npx unhusk record`);
+  if (lock.plan !== sha256(planKey(plan))) throw new Problem("unhusk.json changed since the recording. Run: npx unhusk record");
   // The original may be kept elsewhere. Then nobody can tell whether it changed, which `check` and the report say.
   const there = fs.existsSync(plan.app);
-  if (there && lock.app !== version(plan)) throw new Problem("the Electron app changed since the recording. Run: unhusk record");
+  if (there && lock.app !== version(plan)) throw new Problem("the Electron app changed since the recording. Run: npx unhusk record");
   return { lock, there, id: sha256(fs.readFileSync(file)), flows: plan.flows.map((f) => ({ ...f, dir: path.join(plan.recording, f.slug), looks: readJson(path.join(plan.recording, f.slug, "seen.json")) })) };
 }

@@ -64,7 +64,7 @@ export async function check(plan) {
     return l;
   });
   // A build that finished in between would get the result of the one before it.
-  if (!port || port !== fingerprint(plan)) throw new Problem("the port changed while it was checked. Run: unhusk check");
+  if (!port || port !== fingerprint(plan)) throw new Problem("the port changed while it was checked. Run: npx unhusk check");
   const used = new Set(rec.flows.flatMap((f) => f.steps.map((s) => s.target)));
   const result = {
     version: 1, verdict: looks.some((l) => l.state === "different") ? "different" : "same", limits: plan.limits, loosened: [...Object.keys(LIMITS).filter((k) => plan.limits[k] > LIMITS[k]), ...(plan.window.scale < 2 ? ["scale"] : [])], window: plan.window,
@@ -80,14 +80,14 @@ export async function check(plan) {
 /** The last check, if it still describes this recording, this port and what is allowed now. */
 export function lastCheck(plan) {
   const file = path.join(plan.results, "check.json");
-  if (!fs.existsSync(file)) throw new Problem("nothing was checked yet, or the last check did not finish. Run: unhusk check");
+  if (!fs.existsSync(file)) throw new Problem("nothing was checked yet, or the last check did not finish. Run: npx unhusk check");
   const r = readJson(file);
-  if (r.made.recording !== openRecording(plan).id) throw new Problem("the recording changed since the last check. Run: unhusk check");
-  if (r.made.port !== fingerprint(plan)) throw new Problem("the port, or what unhusk.json says about it, changed since the last check. Run: unhusk check");
-  if (JSON.stringify(r.limits) !== JSON.stringify(plan.limits)) throw new Problem("the limits changed since the last check. Run: unhusk check");
+  if (r.made.recording !== openRecording(plan).id) throw new Problem("the recording changed since the last check. Run: npx unhusk check");
+  if (r.made.port !== fingerprint(plan)) throw new Problem("the port, or what unhusk.json says about it, changed since the last check. Run: npx unhusk check");
+  if (JSON.stringify(r.limits) !== JSON.stringify(plan.limits)) throw new Problem("the limits changed since the last check. Run: npx unhusk check");
   const kept = loadAccepted(plan);
   const gone = r.looks.find((l) => l.state === "accepted" && (kept[l.id]?.reason !== l.reason || !["original", "port"].every((s) => fs.existsSync(keep(plan, l.id, s)))));
-  if (gone) throw new Problem(`"${gone.id}" is no longer accepted. Run: unhusk check`);
+  if (gone) throw new Problem(`"${gone.id}" is no longer accepted. Run: npx unhusk check`);
   return r;
 }
 
@@ -95,9 +95,9 @@ export function lastCheck(plan) {
 export const misfit = ({ width, height, scale }, [original, port]) => `the port drew ${port.join("×")} pixels. With --size ${width}x${height} --scale ${scale} it has to draw ${original.join("×")}`;
 
 export function accept(plan, id, reason) {
-  if (!reason?.trim()) throw new Problem('say why the difference is right: unhusk accept ID --reason "..."');
+  if (!reason?.trim()) throw new Problem('say why the difference is right: npx unhusk accept ID --reason "..."');
   const { looks, window } = lastCheck(plan), l = looks.find((x) => x.id === id);
-  if (!l) throw new Problem(`there is no look "${id}"`);
+  if (!l) throw new Problem(`there is no look "${id}". The first column of what check prints has their names`);
   if (!l.failed.length) throw new Problem(`"${id}" is the same on both sides, there is nothing to accept`);
   if (l.size) throw new Problem(`"${id}" cannot be accepted: ${misfit(window, l.size)}`);
   const [slug, i] = id.split("/");

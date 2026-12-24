@@ -129,6 +129,25 @@ test("a Node that is too old is named, and not a mistake in unhusk", () => {
   assert.equal(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../package.json"), "utf8")).engines.node, ">=22.13");
 });
 
+test("what is typed wrong is named, together with what to do", () => {
+  const dir = folder("typing", { "unhusk.json": plan }), empty = folder("nothing", { "a/b": "" });
+  for (const [args, says] of [
+    [["recrod"], /^unhusk: there is no command "recrod"\. Run: npx unhusk --help\n$/],
+    [["toString"], /there is no command "toString"/],
+    [["record", "--flow", "a"], /^unhusk: there is no option --flow\. Run: npx unhusk --help\n$/],
+    [["record", "--", "--flow"], /"--flow" is one word too many for record/],
+    [["accept", "a/0", "--reason", "The", "new", "font"], /"new" is one word too many for accept/],
+    [["accept", "a/0", "--reason"], /--reason/],
+    [["check", "-C", empty], /there is no .*unhusk\.json\. Run: npx unhusk init path\/to\/electron-app\. If it is in another folder, name that with -C\n$/],
+    [["scan", empty], /has no package\.json\. Which app\? npx unhusk scan path\/to\/electron-app\n$/],
+  ]) {
+    const { code, said } = unhusk(...args, { cwd: dir });
+    assert.equal(code, 2, args.join(" "));
+    assert.match(said, says);
+    assert.doesNotMatch(said, /\n\s+at /);
+  }
+});
+
 test("a mistake is told without a stack, and one of unhusk itself with it", () => {
   const broken = unhusk("scan", folder("broken", { "package.json": "{" }));
   assert.equal(broken.code, 2);

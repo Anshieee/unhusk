@@ -364,6 +364,7 @@ export class Page {
   }
 
   async point(selector, name) {
+    if (!(await this.js(`(() => { try { document.createDocumentFragment().querySelector(${JSON.stringify(selector)}); return true; } catch { return false; } })()`))) throw new Error(`target "${name}": ${selector} is not a valid CSS selector`);
     const p = await this.js(`(() => {
       const e = ${matching(selector)};
       if (!e) return null;
