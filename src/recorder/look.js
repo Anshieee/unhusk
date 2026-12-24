@@ -16,8 +16,15 @@
   const icons = (c) => /icons?\b|symbols\b|awesome/i.test(c.fontFamily.split(",")[0]);
   /** Open dialogs and popovers are drawn above everything, and nothing around them cuts them. */
   const TOP = [":modal", ":popover-open"].filter((s) => CSS.supports(`selector(${s})`)).join();
+  const language = (e) => {
+    try {
+      return new Intl.Locale(e.closest("[lang]")?.lang || "en").toString();
+    } catch {
+      return "en"; // As in lang="en_US", which is a mistake that browsers forgive.
+    }
+  };
   const cased = (t, e, how) => {
-    const lang = e.closest("[lang]")?.lang || "en";
+    const lang = language(e);
     if (how === "uppercase") return t.toLocaleUpperCase(lang);
     if (how === "lowercase") return t.toLocaleLowerCase(lang);
     return how === "capitalize" ? t.replace(/(^|\s)(\S)/g, (_, a, b) => a + b.toLocaleUpperCase(lang)) : t;

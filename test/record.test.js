@@ -93,7 +93,7 @@ test("shadow roots and slots are read and clicked", () => {
 
 test("text is read as a person sees it", () => {
   const t = words(seen("keys")[0]);
-  for (const x of ["Without a box", "but not this", "İZİN"]) assert.ok(t.includes(x), `${x} is not in ${t.join("|")}`);
+  for (const x of ["Without a box", "but not this", "İZİN", "PLAIN"]) assert.ok(t.includes(x), `${x} is not in ${t.join("|")}`);
   for (const x of ["Hidden", "Clear", "Folded", "away", "Skipped"]) assert.ok(!t.includes(x), x);
 });
 
