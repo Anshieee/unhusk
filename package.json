@@ -1,0 +1,43 @@
+{
+  "name": "unhusk",
+  "version": "0.1.0",
+  "description": "Record an Electron app, then check and measure its Rune port against the recording.",
+  "type": "module",
+  "bin": {
+    "unhusk": "bin/unhusk.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills",
+    "docs/*.md",
+    "THIRD_PARTY_NOTICES.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "electron",
+    "rune",
+    "rust",
+    "native",
+    "port",
+    "migration",
+    "desktop",
+    "visual-regression",
+    "gui"
+  ],
+  "author": "Fatih Uzuntaş (https://fatihuzuntas.me)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fatihuzuntas/unhusk.git"
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}
