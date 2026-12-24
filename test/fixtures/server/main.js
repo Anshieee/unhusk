@@ -8,8 +8,9 @@ if (fs.existsSync(path.join(__dirname, "here"))) require("./server.js");
 else spawn(process.execPath, [path.join(__dirname, "server.js")], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, stdio: "ignore" });
 
 app.whenReady().then(async () => {
+  const port = fs.readFileSync(path.join(__dirname, "port"), "utf8");
   let whose;
-  while (!whose) whose = await fetch("http://127.0.0.1:48104").then((r) => r.text(), () => new Promise((r) => setTimeout(r, 50)));
+  while (!whose) whose = await fetch(`http://127.0.0.1:${port}`).then((r) => r.text(), () => new Promise((r) => setTimeout(r, 50)));
   if (whose !== process.env.HOME) setImmediate(() => { throw new Error("this is the server of another one"); });
   new BrowserWindow().loadURL("data:text/html,<p>My own server");
 });

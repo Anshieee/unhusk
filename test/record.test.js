@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
@@ -16,7 +17,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
 const dir = path.join(root, "app");
 const seen = (flow, of = "app") => JSON.parse(fs.readFileSync(path.join(root, of, "recording", flow, "seen.json"), "utf8"));
 const words = (look) => look.text.map((t) => t.text);
-let lock, hung, stopped, opened;
+let lock, hung, stopped, opened, port;
 
 /** Puts one of the apps in fixtures/ into a folder of its own. */
 function placed(name, plan, as = name) {
@@ -48,7 +49,8 @@ async function interrupted() {
   placed("stuck", stuck, "interrupted");
   const p = spawn(process.execPath, [path.join(import.meta.dirname, "../bin/unhusk.js"), "record", "-C", path.join(root, "interrupted")], { stdio: "ignore" });
   const closed = once(p, "close");
-  while (!fs.existsSync(childOf("interrupted")) && p.exitCode === null) await new Promise((r) => setTimeout(r, 20));
+  // The file is there a moment before the number in it.
+  while (!fs.statSync(childOf("interrupted"), { throwIfNoEntry: false })?.size && p.exitCode === null) await new Promise((r) => setTimeout(r, 20));
   p.kill("SIGINT");
   return (await closed)[0];
 }
@@ -70,12 +72,16 @@ before(async () => {
   const many = record(loadPlan(large), () => {});
   const helpers = recorded("helpers", { window: { width: 300, height: 200 }, targets: { add: "#add", ask: "#ask" }, flows: { ask: ["click add", "wait 5m", "click ask"] } });
   const signin = recorded("signin", { targets: { name: "#name" }, flows: { "sign in": ["click name", "type Ada", "press Enter", "wait 2s"] } });
-  // Both want the same port, so the second one waits for the first.
-  const server = recorded("server", { flows: { a: ["wait 1s"], b: ["wait 1s"] } }).then(() => {
-    fs.mkdirSync(path.join(root, "server-here/app"), { recursive: true });
-    fs.writeFileSync(path.join(root, "server-here/app/here"), "");
-    return recorded("server", { flows: { a: [], b: [] } }, "server-here");
-  });
+  // A port that nothing else has, also not these tests when they run twice at the same time.
+  const free = net.createServer().listen(0, "127.0.0.1");
+  await once(free, "listening");
+  ({ port } = free.address());
+  await new Promise((done) => free.close(done));
+  const files = (as, list) => (fs.mkdirSync(path.join(root, as, "app"), { recursive: true }), Object.entries(list).forEach(([f, what]) => fs.writeFileSync(path.join(root, as, "app", f), what)));
+  files("server", { port: String(port) });
+  files("server-here", { port: String(port), here: "" });
+  // Both want this port, so the second one waits for the first.
+  const server = recorded("server", { flows: { a: ["wait 1s"], b: ["wait 1s"] } }).then(() => recorded("server", { flows: { a: [], b: [] } }, "server-here"));
   const tray = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", targets: { far: "#far" }, flows: { start: ["wait 1s", "click far"] } });
   await recorded("app", {
     window: { width: 300, height: 480 },
@@ -212,7 +218,7 @@ test("a page that lies over the window's own is in no picture, which is said", (
 test("an app that needs a port for itself is recorded one flow at a time", () => {
   for (const as of ["server", "server-here"]) for (const flow of ["a", "b"]) assert.deepEqual(words(seen(flow, as)[0]), ["My own server"]);
   assert.match(said.server, /The app starts Electron.*, so its flows are recorded one at a time\./i);
-  assert.match(said["server-here"], /The app listens on port 48104, so its flows are recorded one at a time\./);
+  assert.ok(said["server-here"].includes(`The app listens on port ${port}, so its flows are recorded one at a time.`), said["server-here"]);
 });
 
 test("a page that opens by itself opens when it was asked to, with no frame in it either", () => assert.deepEqual(words(seen("leave", "clock")[2]), ["Opened at 12:00:02", "8 seconds"]));
