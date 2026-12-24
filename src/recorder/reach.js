@@ -15,7 +15,8 @@ function served(url, code, root) {
   return files.find((f) => path.posix.basename(f) === name && fs.readFileSync(f, "utf8").includes(code));
 }
 const local = (url) => {
-  const file = url.replace(/^file:\/\//, "").replace(/^\/([A-Za-z]:)/, "$1").split("\\").join("/");
+  // The same page may be opened with another ?query. A path may have such signs in it.
+  const file = (/^file:/.test(url) ? url.slice(7).replace(/[?#].*$/s, "") : url).replace(/^\/([A-Za-z]:)/, "$1").split("\\").join("/");
   try {
     return decodeURIComponent(file);
   } catch {

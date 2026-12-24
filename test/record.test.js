@@ -176,7 +176,7 @@ test("when the window closes, the recording goes on in the next one, and says so
   has(home, "Hello Ada", "0 ticks");
   assert.deepEqual([login.elements.at(-1).placeholder, words(later)], ["Your name", ["Hello Ada", "2 ticks at 12:00:03"]]);
   assert.match(said.signin, /A window closed:\n  app\/login\.html closed during "sign in", and the recording went on in app\/home\.html\?name=Ada\nIf the first/);
-  assert.doesNotMatch(said.signin, /login\.html:\d/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, "signin/recording/lock.json"), "utf8")).unreached, ["home.html:6 neverCalled"]);
 });
 
 const has = (look, ...all) => all.forEach((x) => assert.ok(words(look).includes(x), `"${x}" is not in ${words(look).join(" | ")}`));

@@ -3,5 +3,6 @@
 <script>
   let ticks = 0;
   document.getElementById("hello").textContent = `Hello ${new URLSearchParams(location.search).get("name")}`;
+  function neverCalled() {}
   setInterval(() => (document.getElementById("ticks").textContent = `${++ticks} ticks at ${new Date().toISOString().slice(11, 19)}`), 1000);
 </script>
