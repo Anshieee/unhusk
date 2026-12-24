@@ -50,6 +50,10 @@ test("a plan with a mistake says which", () => {
   assert.throws(() => load({ ...ok, limit: {} }), /"limit", which unhusk does not know/);
   assert.throws(() => load({ ...ok, limits: { pixels: "1" } }), /must be a number/);
   assert.throws(() => load({ ...ok, limits: { block: 101 } }), /between 0 and 100/);
+  assert.throws(() => load({ ...ok, flows: [["click x"]] }), /"flows" in unhusk.json must be an object/);
+  assert.throws(() => load({ ...ok, targets: { x: { electron: ".x", key: "y" } } }), /target "x" has "key", which unhusk does not know/);
+  assert.throws(() => load({ ...ok, targets: { x: { port: "y" } } }), /needs a CSS selector/);
+  for (const args of ["--dark", [1]]) assert.throws(() => load({ ...ok, port: { args } }), /must be a list of texts/);
   assert.throws(() => load({ ...ok, window: { scale: 1.5 } }), /scale must be 1, 2 or 3/);
   const p = load({ app: "app", targets: { go: "#go", x: { electron: ".x", port: "y" } }, flows: { a: ["click go"] } });
   assert.equal(p.targets.go.port, "go");

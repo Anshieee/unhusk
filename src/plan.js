@@ -38,14 +38,17 @@ export function parseStep(raw) {
 export const slug = (s) => s.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "flow";
 
 const FIELDS = { app: "string", page: "string", electron: "string", window: "object", clock: "string", timezone: "string", locale: "string", dark: "boolean", port: "object", measure: "object", targets: "object", flows: "object", limits: "object" };
-const INSIDE = { window: { width: "number", height: "number", scale: "number", match: "string" }, port: { check: "string", release: "string", args: "object" }, measure: { electron: "string", port: "object" }, limits: { pixels: "number", block: "number", line: "number", spot: "number" } };
+const INSIDE = { window: { width: "number", height: "number", scale: "number", match: "string" }, port: { check: "string", release: "string", args: "list" }, measure: { electron: "string", port: "list" }, limits: { pixels: "number", block: "number", line: "number", spot: "number" } };
+
+const KINDS = { object: "an object", list: "a list of texts", boolean: "true or false" };
+const is = (v, kind) => (kind === "object" ? v !== null && typeof v === "object" && !Array.isArray(v) : kind === "list" ? Array.isArray(v) && v.every((x) => typeof x === "string") : typeof v === kind);
 
 /** A typo must never quietly switch something off, so unknown and mistyped fields are refused. */
 function shape(value, fields, where) {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) throw new Problem(`${where} must be an object`);
+  if (!is(value, "object")) throw new Problem(`${where} must be an object`);
   for (const [k, v] of Object.entries(value)) {
     if (!(k in fields)) throw new Problem(`${where} has "${k}", which unhusk does not know. It knows: ${Object.keys(fields).join(", ")}`);
-    if (typeof v !== fields[k] || v === null) throw new Problem(`"${k}" in ${where} must be ${{ object: "an object or list" }[fields[k]] ?? `a ${fields[k]}`}, got ${JSON.stringify(v)}`);
+    if (!is(v, fields[k])) throw new Problem(`"${k}" in ${where} must be ${KINDS[fields[k]] ?? `a ${fields[k]}`}, got ${JSON.stringify(v)}`);
     if (INSIDE[k] && where === "unhusk.json") shape(v, INSIDE[k], `"${k}"`);
   }
 }
@@ -59,7 +62,8 @@ export function loadPlan(file) {
   for (const [name, t] of Object.entries(p.targets ?? {})) {
     if (/\s/.test(name)) throw new Problem(`target name "${name}" has a space in it`);
     const v = typeof t === "string" ? { electron: t } : t;
-    if (!v?.electron) throw new Problem(`target "${name}" needs a CSS selector for the Electron app`);
+    shape(v, { electron: "string", port: "string" }, `target "${name}"`);
+    if (!v.electron) throw new Problem(`target "${name}" needs a CSS selector for the Electron app`);
     targets[name] = { electron: v.electron, port: v.port ?? name };
   }
   if (!p.app) throw new Problem(`${file} needs "app": the folder of the Electron app`);
