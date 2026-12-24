@@ -336,11 +336,15 @@
   });
   hear("due", (at) => (theirs = at));
   hear("fire", (time) => {
+    reads = 0;
     const t = leading ? null : due(time);
     if (t) fire(t);
   });
   hear("time", (time) => leading || move(time));
-  hear("frame", () => leading || draw());
+  hear("frame", () => {
+    reads = 0;
+    if (!leading) draw();
+  });
   hear("text", (t) => (text = t));
   // Whichever of the two is there first, the page learns the time before its own scripts run.
   if (preload) {

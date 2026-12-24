@@ -1,7 +1,8 @@
 const { contextBridge, ipcRenderer, shell } = require("electron");
 
 let ticks = 0;
-setInterval(() => ticks++, 1000);
+// An app that often looks at the clock does not make it run.
+setInterval(() => { if (++ticks < 9) for (let i = 0; i < 3e4; i++) Date.now(); }, 1000);
 document.addEventListener("DOMContentLoaded", () => document.querySelector("p").classList.add("prepared"));
 contextBridge.exposeInMainWorld("api", {
   ask: (what) => ipcRenderer.invoke(what),
