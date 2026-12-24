@@ -210,12 +210,8 @@ if (job.page) {
     require(main);
   } catch (e) {
     if (e.code !== "ERR_REQUIRE_ESM" && e.code !== "ERR_REQUIRE_ASYNC_MODULE") throw e;
-    // Electron is not ready until this file ends. An app that waits for "ready" while it loads would
-    // hang here. When nothing else is left that could wake it up, Electron goes on without it too.
-    const busy = () => process.getActiveResourcesInfo().length, before = busy();
-    let loaded = false;
-    import(pathToFileURL(main)).then(() => (loaded = true), (e) => quit(1, { error: `the app's main process threw: ${e.stack}` }));
-    for (let quiet = 0; !loaded && quiet < 5; quiet = busy() > before ? 0 : quiet + 1) await nap(10);
+    // Electron is not ready until this file ends, just as it waits for the app's own when nobody records.
+    await import(pathToFileURL(main)).catch((e) => quit(1, { error: `the app's main process threw: ${e.stack}` }));
   }
 }
 app.whenReady().then(run).catch((e) => quit(1, { error: e.message }));
