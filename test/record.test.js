@@ -1,5 +1,7 @@
 // The recorder's exam, with a real Electron and hidden windows.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -8,23 +10,51 @@ import { after, before, test } from "node:test";
 import { comparePixels } from "../src/diff.js";
 import { loadPlan } from "../src/plan.js";
 import { decode } from "../src/png.js";
-import { record } from "../src/record.js";
+import { record, runApp } from "../src/record.js";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
 const dir = path.join(root, "app");
 const seen = (flow, of = "app") => JSON.parse(fs.readFileSync(path.join(root, of, "recording", flow, "seen.json"), "utf8"));
 const words = (look) => look.text.map((t) => t.text);
-let lock;
+let lock, hung, stopped;
 
-/** Records one of the apps in fixtures/ in a folder of its own. */
-async function recorded(name, plan) {
-  const file = path.join(root, name, "unhusk.json");
-  fs.cpSync(path.join(import.meta.dirname, "fixtures", name), path.join(root, name, "app"), { recursive: true });
+/** Puts one of the apps in fixtures/ into a folder of its own. */
+function placed(name, plan, as = name) {
+  const file = path.join(root, as, "unhusk.json");
+  fs.cpSync(path.join(import.meta.dirname, "fixtures", name), path.join(root, as, "app"), { recursive: true });
   fs.writeFileSync(file, JSON.stringify({ app: "app", electron: createRequire(import.meta.url)("electron"), ...plan }));
-  await record(loadPlan(file), () => {});
+  return file;
+}
+const recorded = (name, plan) => record(loadPlan(placed(name, plan)), () => {});
+
+const stuck = { flows: { a: [] } };
+const childOf = (name) => path.join(root, name, "app/child");
+/** Whether the program that the stuck app started is there. What was stopped goes away in its own time. */
+async function gone(name) {
+  const pid = Number(fs.readFileSync(childOf(name), "utf8"));
+  for (let i = 0; i < 100; i++) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return true;
+    }
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  return false;
+}
+/** Runs `unhusk record` on the app that never lets go, and stops it as Ctrl+C does. */
+async function interrupted() {
+  placed("stuck", stuck, "interrupted");
+  const p = spawn(process.execPath, [path.join(import.meta.dirname, "../bin/unhusk.js"), "record", "-C", path.join(root, "interrupted")], { stdio: "ignore" });
+  const closed = once(p, "close");
+  while (!fs.existsSync(childOf("interrupted")) && p.exitCode === null) await new Promise((r) => setTimeout(r, 20));
+  p.kill("SIGINT");
+  return (await closed)[0];
 }
 
 before(async () => {
+  hung = runApp(loadPlan(placed("stuck", stuck)), { timeout: 8000 }).catch((e) => e);
+  stopped = interrupted();
   const tray = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", flows: { start: ["wait 1s"] } });
   await recorded("app", {
     window: { width: 300, height: 480 },
@@ -120,6 +150,17 @@ test("a recording that fails leaves the old one alone", async () => {
   }));
   assert.equal(fs.readFileSync(lockFile, "utf8"), old);
   assert.ok(!fs.existsSync(path.join(dir, "recording.new")));
+});
+
+test("an app that hangs is stopped, with what it started", { skip: process.platform === "win32" }, async () => {
+  assert.match((await hung).message, /the app hung and was stopped after 9 s/);
+  assert.ok(await gone("stuck"));
+});
+
+test("whoever stops unhusk stops the app too, and nothing is left behind", { skip: process.platform === "win32" }, async () => {
+  assert.equal(await stopped, 130);
+  assert.ok(await gone("interrupted"));
+  assert.ok(!fs.existsSync(path.join(root, "interrupted/recording")));
 });
 
 test("errors of the app itself are kept", () => {

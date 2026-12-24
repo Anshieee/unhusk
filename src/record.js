@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { planKey } from "./plan.js";
-import { Problem, bold, dim, homeAt, pool, readJson, sha256, walk, writeJson, yellow } from "./util.js";
+import { Problem, bold, dim, finallyDo, homeAt, pool, readJson, sha256, walk, writeJson, yellow } from "./util.js";
 
 /** Electron's major version, from the file that comes with it. Infinity when there is none. */
 function major(electron) {
@@ -63,23 +63,39 @@ export function runApp(plan, extra, signal) {
   const flags = [`--force-device-scale-factor=${plan.window.scale}`, "--force-color-profile=srgb", "--disable-renderer-backgrounding", `--lang=${plan.locale}`, "--use-mock-keychain", "--password-store=basic"];
   const [program, ...args] = command(electron, plan.window.scale);
   return new Promise((resolve, reject) => {
+    // In a group of its own, so that what the app started can be stopped along with it.
+    const group = process.platform !== "win32";
     const p = spawn(program, [...args, ...flags, path.join(import.meta.dirname, "recorder/main.mjs")], {
-      env: { ...process.env, ...homeAt(home), TZ: plan.timezone, UNHUSK_JOB: path.join(tmp, "job.json"), ELECTRON_RUN_AS_NODE: undefined, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"],
+      detached: group, env: { ...process.env, ...homeAt(home), TZ: plan.timezone, UNHUSK_JOB: path.join(tmp, "job.json"), ELECTRON_RUN_AS_NODE: undefined, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"],
     });
-    const kill = () => p.kill();
+    const kill = () => {
+      try {
+        group ? process.kill(-p.pid, "SIGKILL") : p.kill();
+      } catch {}
+    };
+    const clean = finallyDo(() => {
+      kill();
+      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+    });
     signal?.addEventListener("abort", kill);
-    let out = "", err = "";
+    let out = "", err = "", broken, stuck = false;
+    // The recorder ends by itself when it takes too long. This is for an app that does not let it.
+    const longest = job.timeout * 1.1, limit = setTimeout(() => ((stuck = true), kill()), longest);
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err = (err + d).slice(-4000)));
-    p.on("error", (e) => reject(new Problem(program === "xvfb-run" ? `Electron ${major(electron)} needs xvfb to run unseen on Linux. Install it (on Ubuntu: sudo apt install xvfb), or use Electron 43 or newer` : `could not start ${electron}: ${e.message}`)));
+    p.on("error", (e) => (broken = e));
+    p.on("exit", kill);
     p.on("close", (code) => {
+      clearTimeout(limit);
       signal?.removeEventListener("abort", kill);
-      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+      clean();
       const said = out.split("\n").filter((l) => l.startsWith("unhusk {")).map((l) => JSON.parse(l.slice(7))).at(-1);
-      if (said?.done) resolve(said);
+      if (said?.done) return resolve(said);
+      if (said?.error) return reject(new Problem(said.error));
+      if (broken) return reject(new Problem(program === "xvfb-run" ? `Electron ${major(electron)} needs xvfb to run unseen on Linux. Install it (on Ubuntu: sudo apt install xvfb), or use Electron 43 or newer` : `could not start ${electron}: ${broken.message}`));
       // xvfb-run puts the errors of the program into its output.
       const last = err.trim() || out.trim();
-      if (!said?.done) reject(new Problem(said?.error ?? `${advise(last) || `the app stopped (code ${code}) before the recording ended`}\n${last.split("\n").slice(-6).join("\n")}`));
+      reject(new Problem(`${advise(last) || (stuck ? `the app hung and was stopped after ${Math.round(longest / 1000)} s` : `the app stopped (code ${code}) before the recording ended`)}\n${last.split("\n").slice(-6).join("\n")}`));
     });
   });
 }
