@@ -132,9 +132,12 @@ test("one other byte in the port, or another name in it, ends the result", async
 
 test("a port that is built again while it is checked gives no result", async () => {
   const p = project(), port = path.join(p.dir, "port.mjs");
+  // As a compiler does it: the new file takes the place of the old one, which may still be running.
   fs.writeFileSync(port, `#!/usr/bin/env node
 import fs from "node:fs";
-fs.appendFileSync(import.meta.filename, "//\\n");
+const old = import.meta.filename, fresh = old + process.pid;
+fs.writeFileSync(fresh, fs.readFileSync(old, "utf8") + "//\\n", { mode: 0o755 });
+fs.renameSync(fresh, old);
 await import(${JSON.stringify(pathToFileURL(path.join(import.meta.dirname, "fixtures/port.js")).href)});
 `, { mode: 0o755 });
   p.edit((x) => (x.port.check = port));
