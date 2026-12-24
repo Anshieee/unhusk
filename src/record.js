@@ -1,0 +1,135 @@
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { planKey } from "./plan.js";
+import { Problem, bold, dim, homeAt, pool, readJson, sha256, walk, writeJson, yellow } from "./util.js";
+
+/** On Linux a hidden window is never drawn. This gives Electron a screen that exists only in memory. */
+const HEADLESS = ["--ozone-platform=headless", "--disable-gpu"];
+
+export function findElectron(plan) {
+  if (plan.electron) return plan.electron;
+  for (const dir of [plan.app, plan.dir, process.cwd()]) {
+    try {
+      const bin = createRequire(path.join(dir, "x.js"))("electron");
+      if (typeof bin === "string" && fs.existsSync(bin)) return bin;
+    } catch {}
+  }
+  throw new Problem(`Electron was not found. Run npm install in ${plan.app}, or set "electron" in unhusk.json to the Electron program.`);
+}
+
+/** What to do about the reasons Electron most often gives for not starting on Linux. */
+const ADVICE = [
+  [/Running as root without/, "Electron does not run as root. Run unhusk as a normal user."],
+  [/SUID sandbox helper|No usable sandbox/, "This system does not let Electron build its sandbox. On Ubuntu: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0. In Docker: --security-opt seccomp=unconfined."],
+  [/loading shared libraries/, "Electron needs a system library that is not installed. Its name is below."],
+];
+const advise = (said) => ADVICE.filter(([re]) => re.test(said)).map(([, what]) => what).join("\n");
+
+/** Starts the app under the recorder once. Every run gets an empty profile, so nothing carries over. */
+export function runApp(plan, extra) {
+  const electron = findElectron(plan);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-"));
+  const job = {
+    app: plan.app, page: plan.page, profile: path.join(tmp, "profile"), clock: plan.clock, timezone: plan.timezone, locale: plan.locale, dark: plan.dark,
+    width: plan.window.width, height: plan.window.height, scale: plan.window.scale, window: plan.window.match, timeout: 90000, steps: [], ...extra,
+  };
+  fs.mkdirSync(job.profile);
+  const home = path.join(tmp, "home");
+  fs.mkdirSync(home);
+  fs.writeFileSync(path.join(tmp, "job.json"), JSON.stringify(job));
+  const flags = [`--force-device-scale-factor=${plan.window.scale}`, "--force-color-profile=srgb", "--disable-renderer-backgrounding", `--lang=${plan.locale}`, "--use-mock-keychain", "--password-store=basic", ...(process.platform === "linux" ? HEADLESS : [])];
+  return new Promise((resolve, reject) => {
+    const p = spawn(electron, [...flags, path.join(import.meta.dirname, "recorder/main.mjs")], {
+      env: { ...process.env, ...homeAt(home), UNHUSK_JOB: path.join(tmp, "job.json"), ELECTRON_RUN_AS_NODE: undefined, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "", err = "";
+    p.stdout.on("data", (d) => (out += d));
+    p.stderr.on("data", (d) => (err = (err + d).slice(-4000)));
+    p.on("error", (e) => reject(new Problem(`could not start ${electron}: ${e.message}`)));
+    p.on("close", (code) => {
+      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+      const said = out.split("\n").filter((l) => l.startsWith("unhusk {")).map((l) => JSON.parse(l.slice(7))).at(-1);
+      if (said?.done) resolve(said);
+      else reject(new Problem(said?.error ?? `${advise(err) || `the app stopped (code ${code}) before the recording ended`}\n${err.trim().split("\n").slice(-6).join("\n")}`));
+    });
+  });
+}
+
+/** The Rust project of the port, when it sits inside the app's folder. */
+function crate(plan) {
+  if (!plan.port?.check) return null;
+  for (let d = path.dirname(plan.port.check); d !== path.dirname(d) && d !== plan.app; d = path.dirname(d)) if (fs.existsSync(path.join(d, "Cargo.toml"))) return d;
+  return null;
+}
+
+/** Everything the app may run, built files included. What unhusk and the port write is left out. */
+const sources = (plan) => {
+  const h = [];
+  const ours = [plan.recording, `${plan.recording}.new`, plan.results, plan.accepted, `${plan.accepted}.json`, plan.file, crate(plan)].filter(Boolean);
+  const mine = (f) => ours.some((o) => f === o || f.startsWith(o + path.sep));
+  for (const f of walk(plan.app, /^(node_modules|\.git|target)$/)) if (!mine(f) && path.basename(f) !== ".DS_Store") h.push(path.relative(plan.app, f).split(path.sep).join("/") + " " + sha256(fs.readFileSync(f)));
+  return sha256(h.join("\n"));
+};
+
+const hashes = (dir) => Object.fromEntries([...walk(dir, /^$/)].filter((f) => path.basename(f) !== "lock.json").map((f) => [path.relative(dir, f).split(path.sep).join("/"), sha256(fs.readFileSync(f))]));
+
+/** Records next to the old recording and takes its place only when every flow worked. */
+export async function record(plan, log) {
+  const fresh = `${plan.recording}.new`;
+  fs.rmSync(fresh, { recursive: true, force: true });
+  try {
+    await recordInto(fresh, plan, log);
+  } catch (e) {
+    fs.rmSync(fresh, { recursive: true, force: true });
+    throw e;
+  }
+  fs.rmSync(plan.recording, { recursive: true, force: true });
+  fs.renameSync(fresh, plan.recording);
+}
+
+async function recordInto(folder, plan, log) {
+  let versions;
+  const hosts = new Set(), ran = {}, errors = [], empty = [];
+  await pool(plan.flows, 3, async (flow) => {
+    const dir = path.join(folder, flow.slug);
+    fs.mkdirSync(dir, { recursive: true });
+    const steps = flow.steps.map((s) => ({ ...s, selector: s.target && plan.targets[s.target].electron }));
+    try {
+      const done = await runApp(plan, { steps, shots: dir, out: path.join(dir, "seen.json") });
+      versions = done.versions;
+      for (const h of done.hosts) hosts.add(h);
+      const looks = readJson(path.join(dir, "seen.json"));
+      const bad = looks.flatMap((l, i) => l.errors.map((e) => `${flow.slug}/${i}: ${e.split("\n")[0]}`));
+      errors.push(...bad);
+      if (!looks[0].text.length && looks[0].elements.length < 2) empty.push(flow.name);
+      for (const [k, v] of Object.entries(done.reach)) ran[k] = ran[k] || v;
+    } catch (e) {
+      throw e instanceof Problem ? new Problem(`flow "${flow.name}": ${e.message}`) : e;
+    }
+    // Pretty-printed so that a change in the recording can be read in a diff.
+    writeJson(path.join(dir, "seen.json"), readJson(path.join(dir, "seen.json")));
+    log(`${bold(flow.name)} ${dim(`${steps.length + 1} looks`)}`);
+  });
+  writeJson(path.join(folder, "lock.json"), { version: 1, plan: sha256(planKey(plan)), app: sources(plan), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached: Object.keys(ran).filter((k) => !ran[k]).sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
+  const idle = Object.keys(ran).filter((k) => !ran[k]).sort();
+  if (idle.length) log(`${dim("No flow ran these functions of the app:")}\n${idle.slice(0, 12).map((k) => `  ${k}`).join("\n")}${idle.length > 12 ? `\n  and ${idle.length - 12} more` : ""}`);
+  if (empty.length) log(yellow(`The first screen of "${empty.join('", "')}" is empty. Look at its picture before you trust this recording.`));
+  if (errors.length) log(yellow(`The app itself threw errors while it was recorded:\n${[...new Set(errors)].slice(0, 8).map((e) => `  ${e}`).join("\n")}`));
+  if (hosts.size) log(`${dim("The app went online while recording:")} ${[...hosts].sort().join(", ")}`);
+}
+
+/** Refuses a recording that was edited, or that no longer belongs to this plan or app. */
+export function openRecording(plan) {
+  const file = path.join(plan.recording, "lock.json");
+  if (!fs.existsSync(file)) throw new Problem("there is no recording yet. Run: unhusk record");
+  const lock = readJson(file);
+  const now = hashes(plan.recording);
+  const changed = [...new Set([...Object.keys(now), ...Object.keys(lock.files)])].filter((f) => now[f] !== lock.files[f]);
+  if (changed.length) throw new Problem(`the recording was changed by hand: ${changed.slice(0, 5).join(", ")}. Run: unhusk record`);
+  if (lock.plan !== sha256(planKey(plan))) throw new Problem("unhusk.json changed since the recording. Run: unhusk record");
+  if (fs.existsSync(plan.app) && lock.app !== sources(plan)) throw new Problem("the Electron app changed since the recording. Run: unhusk record");
+  return { lock, id: sha256(fs.readFileSync(file)), flows: plan.flows.map((f) => ({ ...f, dir: path.join(plan.recording, f.slug), looks: readJson(path.join(plan.recording, f.slug, "seen.json")) })) };
+}
