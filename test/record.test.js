@@ -61,7 +61,7 @@ before(async () => {
   hung = runApp(loadPlan(placed("stuck", stuck)), { timeout: 8000 }).catch((e) => e);
   opened = ["Main", "Nothing", undefined].map((match) => {
     const plan = loadPlan(placed("splash", { flows: { a: ["wait 10s", "wait 10s"] }, window: { match } }, `splash-${match}`)), out = path.join(plan.dir, "seen.json");
-    return runApp(plan, { patience: 6, steps: plan.flows[0].steps, shots: plan.dir, out }).then(() => words(JSON.parse(fs.readFileSync(out, "utf8"))[0]), (e) => e.message);
+    return runApp(plan, { patience: 6, steps: plan.flows[0].steps, shots: plan.dir, out }).then(({ moves }) => ({ moves, looks: JSON.parse(fs.readFileSync(out, "utf8")).map(words) }), (e) => e.message);
   });
   stopped = interrupted();
   const large = placed("narrow", { flows: { a: [] } }, "large");
@@ -69,6 +69,7 @@ before(async () => {
   fs.appendFileSync(path.join(root, "large/app/index.html"), '<script src="many.js"></script>');
   const many = record(loadPlan(large), () => {});
   const helpers = recorded("helpers", { window: { width: 300, height: 200 }, targets: { add: "#add", ask: "#ask" }, flows: { ask: ["click add", "wait 5m", "click ask"] } });
+  const signin = recorded("signin", { targets: { name: "#name" }, flows: { "sign in": ["click name", "type Ada", "press Enter", "wait 2s"] } });
   const tray = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", targets: { far: "#far" }, flows: { start: ["wait 1s", "click far"] } });
   await recorded("app", {
     window: { width: 300, height: 480 },
@@ -78,7 +79,7 @@ before(async () => {
       reach: ["click reach"], throws: ["click throw"], long: ["wait 1h"], save: ["wait 1s", "click save"], time: ["wait 5s", "click time"], next: ["wait 10s", "click next", "wait 3s"], soon: ["click soon", "wait 5s"], never: ["click never"],
     },
   });
-  await Promise.all([tray, clock, many, helpers]);
+  await Promise.all([tray, clock, many, helpers, signin]);
   lock = JSON.parse(fs.readFileSync(path.join(dir, "recording/lock.json"), "utf8"));
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -163,10 +164,19 @@ test("the next page goes on where the one before it was left", () => {
 });
 
 test("of several windows the right one is recorded, and what went wrong names the others", async () => {
-  const [main, nothing, first] = await Promise.all(opened);
-  assert.deepEqual(main, ["Main"]);
+  const [main, nothing] = await Promise.all(opened);
+  assert.deepEqual([main.looks[0], main.moves], [["Main"], []]);
   assert.match(nothing, /no window's address contains "Nothing", which is window\.match in unhusk\.json\. The app opened: data:text\/html,.*Main/);
-  assert.match(first, /the window data:text\/html,.*Starting.* closed\..*"match"/);
+});
+
+test("when the window closes, the recording goes on in the next one, and says so", async () => {
+  const { looks, moves: [[from, to]] } = await opened[2];
+  assert.deepEqual([looks[0], looks[2], from.includes("Starting"), to.includes("Main")], [["Starting"], ["Main"], true, true]);
+  const [login, , , home, later] = seen("sign-in", "signin");
+  has(home, "Hello Ada", "0 ticks");
+  assert.deepEqual([login.elements.at(-1).placeholder, words(later)], ["Your name", ["Hello Ada", "2 ticks at 12:00:03"]]);
+  assert.match(said.signin, /A window closed:\n  app\/login\.html closed during "sign in", and the recording went on in app\/home\.html\?name=Ada\nIf the first/);
+  assert.doesNotMatch(said.signin, /login\.html:\d/);
 });
 
 const has = (look, ...all) => all.forEach((x) => assert.ok(words(look).includes(x), `"${x}" is not in ${words(look).join(" | ")}`));

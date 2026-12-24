@@ -1,0 +1,8 @@
+<!doctype html>
+<form><input id="name" placeholder="Your name"></form>
+<script>
+  document.forms[0].onsubmit = (e) => {
+    e.preventDefault();
+    api.signIn(document.getElementById("name").value);
+  };
+</script>

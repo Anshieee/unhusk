@@ -59,17 +59,23 @@ const pages = new WeakMap();
 app.on("browser-window-created", (_e, win) => {
   windows.push(win);
   win.on("closed", () => windows.splice(windows.indexOf(win), 1));
+  // Which functions ran is forgotten with the page, so it is asked before that goes.
+  const { close } = win;
+  win.close = () => {
+    const page = pages.get(win.webContents);
+    if (page) page.took().finally(() => win.isDestroyed() || close.call(win));
+  };
 });
 app.on("web-contents-created", (_e, wc) => {
   if (["window", "browserView", "webview"].includes(wc.getType())) pages.set(wc, new Page(wc, job, quit));
 });
 
 const address = (win) => win.webContents.getURL();
-/** The window to record: the first one that has loaded its page and is shown. */
-async function mainWindow() {
+/** The window to record: the first one that has loaded its page and is shown. `match` is a part of its address. */
+async function findWindow(match) {
   let hidden = 0; // Tenths of a second since one is there that the app keeps hidden.
   const open = () => windows.filter((w) => !/^(about:blank)?$/.test(address(w)));
-  const right = () => open().filter((w) => !job.window || address(w).includes(job.window));
+  const right = () => open().filter((w) => !match || address(w).includes(match));
   for (let i = 0; i < job.patience * 10; i++) {
     if (i === 20 && !windows.length) for (const t of trays) t.emit("click", {}, t.getBounds(), { x: 0, y: 0 });
     const loaded = right().filter((w) => !w.webContents.isLoading());
@@ -80,37 +86,60 @@ async function mainWindow() {
   }
   if (right().length) return right()[0]; // Something on its page never ends.
   const others = open().map(address);
-  if (others.length) throw new Error(`no window's address contains "${job.window}", which is window.match in unhusk.json. The app opened: ${others.join(", ")}`);
+  if (others.length) throw new Error(`no window's address contains "${match}", which is window.match in unhusk.json. The app opened: ${others.join(", ")}`);
   throw new Error(`the app opened no window within ${job.patience} s${trays.size ? ", also not after a click on its tray icon" : ""}. If its window needs more than that, set "page" in unhusk.json to the window's HTML file. It is then recorded without the main process`);
 }
 
 async function run() {
-  const win = await mainWindow(), page = pages.get(win.webContents), name = address(win);
-  win.once("closed", () => quit(1, { error: `${doing}: the window ${name} closed. If it is not the one to record, set "window": { "match": … } in unhusk.json to a part of the address of the right one` }));
-  await page.ready;
-  // A page may show other things when it is wider, so it is listed at the size that the app gave its window.
-  const [width, height] = win.getContentSize();
-  if (job.list && width && height) await page.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: job.scale, mobile: false });
-  // Many apps send their page something once it is there.
-  await page.arrive(ACTION_MS);
+  let win, page, name;
+  const moves = [];
+  const enter = async () => {
+    const left = name;
+    win = null;
+    try {
+      win = await findWindow(left ? "" : job.window);
+    } catch (e) {
+      throw left ? new Error(`the window ${left} closed, and the app shows no other one`) : e;
+    }
+    [page, name] = [pages.get(win.webContents), address(win)];
+    if (left) moves.push([left, name]);
+    page.follows = false;
+    await page.ready;
+    // A page may show other things when it is wider, so it is listed at the size that the app gave its window.
+    const [width, height] = win.getContentSize();
+    if (job.list && width && height) await page.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: job.scale, mobile: false });
+    // Many apps send their page something once it is there.
+    await page.arrive(ACTION_MS);
+  };
+  /** Does something in the window. When that closes, as after signing in, `rest` is done in the next one. */
+  const inWindow = async (work, rest = work) => {
+    for (;;)
+      try {
+        if (!win || win.isDestroyed()) await enter();
+        return await work();
+      } catch (e) {
+        if (!win?.isDestroyed()) throw e;
+        work = rest;
+      }
+  };
   /** Pages that the app lays over its window's own. No picture has them. */
   const views = new Set();
-  const look = async (...a) => {
-    const shown = await page.observe(...a);
+  const look = async (picture, frames) => {
+    const shown = await page.observe(picture, frames);
     for (const v of win.contentView?.children ?? []) if (v.webContents && v.webContents !== win.webContents) views.add(v.webContents.getURL());
     return shown;
   };
-  const out = [await look(job.shots && path.join(job.shots, "0.png"), 8)];
+  const out = [await inWindow(() => look(job.shots && path.join(job.shots, "0.png"), 8))];
   if (job.list)
     return quit(0, {
       done: await page.js(`[...document.querySelectorAll("a,button,input,textarea,select,summary,[role=button],[role=tab],[role=checkbox],[role=menuitem],[onclick],[tabindex]")].filter((e) => e.checkVisibility()).map((e) => ({ tag: e.tagName.toLowerCase(), types: e.matches("textarea, input:not([type=button], [type=submit], [type=reset], [type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=image])"), id: e.id, label: (e.getAttribute("aria-label") || e.title || e.innerText || e.placeholder || e.name || "").replace(/[\\uE000-\\uF8FF]/g, "").replace(/\\s+/g, " ").trim(), path: (function p(e) { if (e.id) return "#" + CSS.escape(e.id); const q = e.parentElement; if (!q) return e.tagName.toLowerCase(); const n = [...q.children].filter((c) => c.tagName === e.tagName); return p(q) + " > " + e.tagName.toLowerCase() + (n.length > 1 ? ":nth-of-type(" + (n.indexOf(e) + 1) + ")" : ""); })(e) }))`),
-      address: name, size: [width, height],
+      address: name, size: win.getContentSize(),
     });
   for (const [i, step] of job.steps.entries()) {
     doing = `step ${i + 1} (${step.raw})`;
+    const picture = path.join(job.shots, `${i + 1}.png`);
     try {
-      await page.act(step);
-      out.push(await look(path.join(job.shots, `${i + 1}.png`)));
+      out.push(await inWindow(async () => (await page.act(step), look(picture)), async () => (await page.finish(), look(picture))));
       for (const r of seen.reach) r.take();
     } catch (e) {
       throw new Error(`${doing}: ${e.message}`);
@@ -127,7 +156,7 @@ async function run() {
     for (const f of r.minified) minified.add(f);
     for (const o of r.elsewhere) elsewhere.add(o);
   }
-  quit(0, { done: true, reach, minified: [...minified], elsewhere: [...elsewhere], views: [...views].map((url) => short("", url)), hosts: [...seen.hosts].filter(Boolean).sort(), versions: { electron: process.versions.electron, chrome: process.versions.chrome } });
+  quit(0, { done: true, reach, minified: [...minified], elsewhere: [...elsewhere], views: [...views].map((url) => short("", url)), moves: moves.map((m) => m.map((url) => short("", url))), hosts: [...seen.hosts].filter(Boolean).sort(), versions: { electron: process.versions.electron, chrome: process.versions.chrome } });
 }
 
 setTimeout(() => quit(1, { error: `${doing} was not over after ${job.timeout / 1000} s` }), job.timeout);

@@ -41,6 +41,7 @@ const PANELS = [
 /** What was seen of all pages and of the main process. */
 export const seen = { hosts: new Set(), thrown: [], reach: [] };
 let now = 0; // Milliseconds the app has lived on the fake clock.
+let end = 0; // When the step that is under way is over.
 /** Every page that the app has open: windows, the views in them, and what a <webview> shows. */
 const pages = new Set();
 
@@ -181,6 +182,7 @@ export class Page {
     await this.cdp("Animation.setPlaybackRate", { playbackRate: 0 });
     const reach = await startReach((m, p) => this.cdp(m, p), (m, f) => (heard[m] = f), job.roots);
     seen.reach.push(reach);
+    this.reach = reach;
     wc.on("did-start-navigation", (d) => d.isMainFrame && !d.isSameDocument && reach.take());
     // clock.js stops a page that is about to be left. The app's own code may have a "debugger" in it too.
     heard["Debugger.paused"] = () => reach.take().then(() => this.cdp("Debugger.resume")).catch(() => {});
@@ -201,6 +203,11 @@ export class Page {
     const r = await this.cdp("Runtime.evaluate", { expression: code, contextId, awaitPromise: true, returnByValue: true, userGesture: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result.value;
+  }
+
+  /** Resolves when it is noted which functions ran here so far. */
+  async took() {
+    await this.reach?.take();
   }
 
   /** What a step starts with: nothing was late, and there are three seconds to wait for files. */
@@ -296,9 +303,9 @@ export class Page {
     await this.clock("settle(1)");
   }
 
-  /** Lets time pass. A page that opens on the way goes on from where the one before it was left. */
-  async pass(ms) {
-    const end = now + ms, step = Math.max(100, ms / 500);
+  /** Lets the time of a step pass. A page that opens on the way goes on from where the one before it was left. */
+  async finish() {
+    const ms = end - now, step = Math.max(100, ms / 500);
     // Sixty frames a second, as apps that count them expect. Fewer when there would be too many.
     const every = ms > 10000 ? Math.max(100, ms / 20000) : 1000 / 60;
     // The main process and workers live in real time. They get as much of it as passes, up to a second.
@@ -376,6 +383,7 @@ export class Page {
 
   async act(step) {
     this.begin();
+    end = now + step.ms;
     const mouse = (type, x, y, o = {}) => this.cdp("Input.dispatchMouseEvent", { type, x, y, ...o });
     if (step.target) {
       const { x, y } = await this.point(step.selector, step.target);
@@ -393,7 +401,7 @@ export class Page {
     // What the input set off comes first, however long it really takes. Then an action takes a
     // moment, as it does for a person. The port is given the same moment.
     await this.arrive();
-    await this.pass(step.ms);
+    await this.finish();
   }
 
   /** What the page shows now. A new one gets a few frames more, as no time has passed on it yet. */

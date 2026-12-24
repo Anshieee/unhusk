@@ -217,7 +217,7 @@ const nameOf = (line) => line.slice(0, line.lastIndexOf(" "));
 async function recordInto(folder, plan, log) {
   let versions;
   const before = sources(plan);
-  const hosts = new Set(), minified = new Set(), elsewhere = new Set(), views = new Set(), ran = {}, errors = [], empty = [], late = [];
+  const hosts = new Set(), minified = new Set(), elsewhere = new Set(), views = new Set(), moves = new Set(), ran = {}, errors = [], empty = [], late = [];
   await pool(plan.flows, 3, async (flow, _i, signal) => {
     const dir = path.join(folder, flow.slug);
     fs.mkdirSync(dir, { recursive: true });
@@ -229,6 +229,7 @@ async function recordInto(folder, plan, log) {
       for (const f of done.minified) minified.add(f);
       for (const o of done.elsewhere) elsewhere.add(o);
       for (const v of done.views) views.add(v);
+      for (const [from, to] of done.moves) moves.add(`${from} closed during "${flow.name}", and the recording went on in ${to}`);
       const looks = readJson(path.join(dir, "seen.json"));
       if (looks.length !== steps.length + 1 || looks.some((_, i) => !fs.existsSync(path.join(dir, `${i}.png`)))) throw new Problem(`not all of its pictures are in ${dir}. Is something else writing there?`);
       const bad = looks.flatMap((l, i) => l.errors.map((e) => `${flow.slug}/${i}: ${e.split("\n")[0]}`));
@@ -253,6 +254,7 @@ async function recordInto(folder, plan, log) {
   if (minified.size) log(dim(`Not looked into, because they are minified: ${[...minified].sort().join(", ")}`));
   if (elsewhere.size) log(dim(`Not looked into, because they are not files of the app: the scripts from ${[...elsewhere].sort().join(", ")}`));
   if (empty.length) log(yellow(`The first screen of "${empty.join('", "')}" is empty. Look at its picture before you trust this recording.`));
+  if (moves.size) log(yellow(`A window closed:\n${[...moves].sort().map((m) => `  ${m}`).join("\n")}\nIf the first one is not to be recorded, set "window": { "match": … } in unhusk.json to a part of the other one's address.`));
   if (views.size) log(yellow(`The app lays other pages over its window (WebContentsView or BrowserView), and no picture shows them: ${[...views].sort().join(", ")}. To record one, set "page" in unhusk.json to its HTML file.`));
   if (late.length) log(yellow(`The app was still loading something or waiting for an answer after 3 seconds, so these pictures were taken without it: ${late.sort().join(", ")}`));
   if (errors.length) log(yellow(`The app itself threw errors while it was recorded:\n${[...new Set(errors)].slice(0, 8).map((e) => `  ${e}`).join("\n")}`));
