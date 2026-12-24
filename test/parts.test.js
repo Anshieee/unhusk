@@ -262,6 +262,21 @@ test("scan finds what an app uses", () => {
   assert.doesNotMatch(printScan(r), /\*/);
 });
 
+test("scan finds messages that go by another name than ipcMain and ipcRenderer", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
+  for (const [f, code] of Object.entries({
+    "package.json": "{}",
+    "main.js": 'const { ipcMain: ipc } = require("electron");\nipc.on("quit", stop);\nipc.handle("read", read);\nipc.handle("idle", wait);',
+    "bridge.js": 'const ipc = require("electron").ipcRenderer;\nipc.on("told", show);',
+    "page.js": '// ipc.send("idle")\nipc.send("quit");\nbus.send("elsewhere");',
+    "view.ts": 'const text = await window.api.invoke<string>("read");',
+  })) fs.writeFileSync(path.join(dir, f), code);
+  const r = scan(dir), at = (list) => list.map((c) => `${c.how} ${c.at}`).join();
+  assert.deepEqual(r.channels.map((c) => [c.name, at(c.main), at(c.page)]), [["idle", "handle main.js:4", ""], ["quit", "on main.js:2", "send page.js:2"], ["read", "handle main.js:3", "invoke view.ts:1"], ["told", "", "on bridge.js:2"]]);
+  assert.match(printScan(r), /idle .*no call found that names it\n[^]*told .*no handler found/);
+  fs.rmSync(dir, { recursive: true });
+});
+
 test("scan tells the answers in Rune's own table from those of unhusk", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
   fs.writeFileSync(path.join(dir, "package.json"), "{}");

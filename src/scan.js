@@ -10,12 +10,9 @@ const SKIP = /(^|\/)(node_modules|\.git|target|dist|build|out|release|coverage|v
 const bare = (s) => s.replace(/("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*|<!--[\s\S]*?-->/g, (m, str) => str ?? m.replace(/[^\n]/g, " "));
 const FROM = String.raw`["'](?:node:)?(?:electron|electron\/(?:main|renderer|common)|@electron\/remote)["']`;
 
-/** Messages between the page and the main process, by a name written out in the code. */
-const IPC = [
-  [/\bipcMain\s*\.\s*(handle|handleOnce|on|once)\(\s*["'`]([^"'`$]+)["'`]/g, "main"],
-  [/\b(?:webContents|sender)\s*\.\s*(send)\(\s*["'`]([^"'`$]+)["'`]/g, "main"],
-  [/\bipcRenderer\s*\.\s*(invoke|send|sendSync|on|once)\(\s*["'`]([^"'`$]+)["'`]/g, "page"],
-];
+/** Calls that send or hear a message between the page and the main process, by a name written out in the code. */
+const calls = (who, how) => new RegExp(String.raw`(?:${who})\s*\.\s*(${how})(?:<[^()]*>)?\(\s*["'\`]([^"'\`$]+)["'\`]`, "g");
+const SENDS = "invoke|send|sendSync", HEARS = "on|once";
 
 /** Names taken from "electron" in one file, with the local name each one got. */
 function imported(code) {
@@ -46,7 +43,15 @@ export function scan(app) {
     if (!found.has(k)) found.set(k, { kind, name, status, rune, ours: by === "unhusk" || undefined, where: [] });
     if (where) found.get(k).where.push(where);
   };
-  const channels = new Map();
+  const channels = new Map(), pages = [];
+  const call = (side, code, re, at, known) => {
+    for (const [i, how, name] of [...code.matchAll(re)].map((m) => [m.index, m[1], m[2]])) {
+      const c = channels.get(name) ?? { name, main: [], page: [] };
+      if ((known && !c.main.length) || c[side].some((x) => x.at === at(i))) continue;
+      channels.set(name, c);
+      c[side].push({ how, at: at(i) });
+    }
+  };
   let files = 0, lines = 0;
   for (const f of walk(app, (name) => /^(node_modules|\.git|target)$/.test(name))) {
     const rel = path.relative(app, f).split(path.sep).join("/");
@@ -55,12 +60,12 @@ export function scan(app) {
     files++;
     lines += raw.split("\n").length;
     const at = (i) => `${rel}:${code.slice(0, i).split("\n").length}`;
-    for (const [re, side] of IPC)
-      for (const m of code.matchAll(re)) {
-        const c = channels.get(m[2]) ?? channels.set(m[2], { name: m[2], main: [], page: [] }).get(m[2]);
-        c[side].push({ how: m[1], at: at(m.index) });
-      }
-    for (const [local, name] of imported(code)) {
+    const names = imported(code), as = (name) => [name, ...[...names].filter(([, n]) => n === name).map(([local]) => local)].map((n) => String.raw`(?<![\w$])${n.replaceAll("$", String.raw`\$`)}`).join("|");
+    call("main", code, calls(as("ipcMain"), `handle|handleOnce|${HEARS}`), at);
+    call("main", code, calls(String.raw`\b(?:webContents|sender)`, "send"), at);
+    call("page", code, calls(as("ipcRenderer"), `${SENDS}|${HEARS}`), at);
+    if (!/\b(ipcMain|BrowserWindow|webContents)\b/.test(code)) pages.push([code, at]);
+    for (const [local, name] of names) {
       const use = new RegExp(String.raw`(?<![\w$.])${local.replace(".", String.raw`\s*\.\s*`)}\b`, "g");
       const hit = [...code.matchAll(use)].at(0);
       add("api", name, map.apis[name] ?? ["unknown", "not in Rune's table"], at(hit?.index ?? 0));
@@ -70,6 +75,8 @@ export function scan(app) {
       if (i >= 0) add("api", call.replace(/^[.<]|\($/g, ""), info, at(i));
     }
   }
+  // A page often reaches ipcRenderer by a name that another file gave it. A message with a handler is known by its own.
+  for (const [code, at] of pages) call("page", code, calls("", SENDS), at, true);
   const deps = { ...pkg.dependencies, ...pkg.devDependencies };
   for (const d of Object.keys(deps)) if (map.packages[d]) add("package", d, map.packages[d]);
   const order = ["hard", "unknown", "partial", "rust", "exists", "gone"];
@@ -85,7 +92,7 @@ export function printScan(r) {
   return [
     `${bold(r.app)} ${r.version ?? ""}  ${dim([r.electron && `Electron ${r.electron}`, r.ui.join(" + "), `${r.files} files, ${r.lines} lines`].filter(Boolean).join(", "))}\n`,
     r.items.length ? table(r.items.map((i) => [`  ${i.name}${i.ours ? "*" : ""}`, LABEL[i.status][0](LABEL[i.status][1]), i.rune, dim(i.where.slice(0, 2).join(" ") + (i.where.length > 2 ? ` +${i.where.length - 2}` : ""))])) : "  No Electron API was found.",
-    ...(r.channels.length ? [`\n${plural(r.channels.length, "message")} between page and main process. In a port each handler is a plain function:`, table(r.channels.slice(0, 40).map((c) => [`  ${c.name}`, c.main[0]?.how ?? dim("no handler found"), dim(c.main[0]?.at ?? ""), dim(c.page.length ? `used in ${c.page[0].at}` : "not used by name in a page")])), ...(r.channels.length > 40 ? [`  and ${r.channels.length - 40} more, see --json`] : [])] : []),
+    ...(r.channels.length ? [`\n${plural(r.channels.length, "message")} between page and main process. In a port each handler is a plain function:`, table(r.channels.slice(0, 40).map((c) => [`  ${c.name}`, c.main[0]?.how ?? dim("no handler found"), dim(c.main[0]?.at ?? ""), dim(c.page.length ? `used in ${c.page[0].at}` : "no call found that names it")])), ...(r.channels.length > 40 ? [`  and ${r.channels.length - 40} more, see --json`] : [])] : []),
     `\n${n("exists") + n("rust")} have an answer, ${n("partial")} partial, ${n("unknown") + n("hard")} to look into, ${n("gone")} not needed.`,
     dim(`Electron's APIs by Rune's own table of ${r.rune.date}${r.items.some((i) => i.ours) ? ", except those marked *" : ""}, npm packages by unhusk's. What is reached through a variable or another package is not seen.`),
   ].join("\n");
