@@ -68,7 +68,7 @@ export async function check(plan) {
   const used = new Set(rec.flows.flatMap((f) => f.steps.map((s) => s.target)));
   const result = {
     version: 1, verdict: looks.some((l) => l.state === "different") ? "different" : "same", limits: plan.limits, loosened: Object.keys(LIMITS).filter((k) => plan.limits[k] > LIMITS[k]), window: plan.window,
-    recorded: { ...rec.lock.versions, platform: rec.lock.platform }, platform: `${process.platform}-${process.arch}`, made: { recording: rec.id, port }, looks,
+    recorded: { ...rec.lock.versions, platform: rec.lock.platform }, missing: rec.there ? null : path.relative(plan.dir, plan.app), platform: `${process.platform}-${process.arch}`, made: { recording: rec.id, port }, looks,
     unused: Object.keys(plan.targets).filter((t) => !used.has(t)),
     hosts: rec.lock.hosts, functions: rec.lock.functions, unreached: rec.lock.unreached, minified: rec.lock.minified, elsewhere: rec.lock.elsewhere ?? [], errors: rec.lock.errors,
     effects: looks.flatMap((l) => l.effects.map((e) => ({ at: l.id, ...e }))),

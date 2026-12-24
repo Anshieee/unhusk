@@ -80,7 +80,7 @@ ${item("Never checked by unhusk", `<ul>${NEVER.map((x) => `<li>${x}</li>`).join(
 </dl></section>
 <section><h2>How this was made</h2>
 <dl>
-${item("Original", `Electron ${esc(check.recorded.electron)}, Chromium ${esc(check.recorded.chrome)}, recorded on ${esc(check.recorded.platform)}${check.recorded.platform === check.platform ? "" : `, checked on ${esc(check.platform)}`}`)}
+${item("Original", `Electron ${esc(check.recorded.electron)}, Chromium ${esc(check.recorded.chrome)}, recorded on ${esc(check.recorded.platform)}${check.recorded.platform === check.platform ? "" : `, checked on ${esc(check.platform)}`}${check.missing ? `. The app was not in <code>${esc(check.missing)}</code> when this was checked, so it may have changed since` : ""}`)}
 ${check.errors.length ? item("The original threw", check.errors.map(esc).join("<br>")) : ""}
 ${item("Window", `${check.window.width} × ${check.window.height} at ${check.window.scale}×, on a fake clock`)}
 ${check.hosts?.length ? item("Went online", check.hosts.map(esc).join(", ")) : ""}

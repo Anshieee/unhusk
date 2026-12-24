@@ -63,6 +63,7 @@ export async function main(argv) {
           log(`\n${bold(r.verdict === "same" ? "No unexpected difference" : `${n("different")} different`)}, ${n("same")} the same, ${n("accepted")} accepted.`);
           if (r.loosened.length) log(yellow(`Looser than usual: ${r.loosened.map((k) => `${k} ${r.limits[k]}${LENGTHS.includes(k) ? " pt" : "%"}`).join(", ")}. The report says so too.`));
           for (const l of r.looks.filter((x) => x.state === "accepted")) log(dim(`accepted ${l.id}: ${l.reason}`));
+          if (r.missing) log(yellow(`There is no ${r.missing}, so unhusk cannot tell whether the Electron app changed since it was recorded.`));
           if (r.recorded.platform !== r.platform) log(yellow(`Recorded on ${r.recorded.platform}, checked on ${r.platform}. Fonts differ between systems, so record here if text is off.`));
           if (r.errors.length) log(yellow(`The original threw ${plural(r.errors.length, "error")} while it was recorded. See recording/lock.json.`));
           if (r.effects.length) log(yellow(`Not checked in the port: ${[...new Set(r.effects.map((e) => e.kind))].join(", ")}. Try these by hand.`));

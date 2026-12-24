@@ -212,6 +212,15 @@ test("an edited recording, a changed plan and a changed app are refused", async 
   await assert.rejects(run(p), /Electron app changed/);
 });
 
+test("without the app nobody can tell whether it changed, and that is said", async () => {
+  const p = project(), says = () => fs.readFileSync(report(p.plan()), "utf8");
+  assert.equal((await run(p)).missing, null);
+  assert.doesNotMatch(says(), /may have changed/);
+  fs.rmSync(path.join(p.dir, "electron"), { recursive: true });
+  assert.equal((await run(p)).missing, "electron");
+  assert.match(says(), /The app was not in <code>electron<\/code> when this was checked, so it may have changed since/);
+});
+
 test("the port's project may lie around the app", () => {
   const p = project();
   fs.writeFileSync(path.join(p.dir, "Cargo.toml"), "");

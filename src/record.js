@@ -267,6 +267,8 @@ export function openRecording(plan) {
   const changed = [...new Set([...Object.keys(now), ...Object.keys(lock.files)])].filter((f) => now[f] !== lock.files[f]);
   if (changed.length) throw new Problem(`the recording was changed by hand: ${changed.slice(0, 5).join(", ")}. Run: unhusk record`);
   if (lock.plan !== sha256(planKey(plan))) throw new Problem("unhusk.json changed since the recording. Run: unhusk record");
-  if (fs.existsSync(plan.app) && lock.app !== version(plan)) throw new Problem("the Electron app changed since the recording. Run: unhusk record");
-  return { lock, id: sha256(fs.readFileSync(file)), flows: plan.flows.map((f) => ({ ...f, dir: path.join(plan.recording, f.slug), looks: readJson(path.join(plan.recording, f.slug, "seen.json")) })) };
+  // The original may be kept elsewhere. Then nobody can tell whether it changed, which `check` and the report say.
+  const there = fs.existsSync(plan.app);
+  if (there && lock.app !== version(plan)) throw new Problem("the Electron app changed since the recording. Run: unhusk record");
+  return { lock, there, id: sha256(fs.readFileSync(file)), flows: plan.flows.map((f) => ({ ...f, dir: path.join(plan.recording, f.slug), looks: readJson(path.join(plan.recording, f.slug, "seen.json")) })) };
 }
