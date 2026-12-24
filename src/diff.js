@@ -115,8 +115,9 @@ export function comparePixels(a, b, scale, ignore = []) {
 /** Characters that take no room: where a word may break, which way it runs, how a sign is drawn. */
 const UNSEEN = /[\u00AD\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\uFE0E\uFE0F]/g;
 const written = (t) => t.text.normalize("NFC").replace(UNSEEN, "");
+const split = (t) => written(t).split(" ").filter(Boolean);
 /** `of` is the text that a word is in, `at` its place there, and `wide` about how wide it is. */
-const words = (list) => list.flatMap((t, of) => written(t).split(" ").filter(Boolean).map((word, at) => ({ word, rect: t.rect, rtl: t.rtl, of, at, wide: t.rect && (t.rect[2] * word.length) / written(t).length })));
+const words = (list) => list.flatMap((t, of) => split(t).map((word, at) => ({ word, rect: t.rect, rtl: t.rtl, of, at, wide: t.rect && (t.rect[2] * word.length) / written(t).length })));
 
 /** How much two boxes [x, y, width, height] share, across (0) or down (1), give or take a point. */
 const shared = (a, b, i) => Math.min(a[i] + a[i + 2], b[i] + b[i + 2]) - Math.max(a[i], b[i]) + 1;
@@ -149,6 +150,22 @@ function orders(list, back) {
   return [reading(list), ...(back ? [reading(list, true)] : []), ...(back || !list.some((t, i) => i && over(t, list[i - 1])) ? [list] : [])];
 }
 
+/** What texts say one after the other: the letters, and how many come before each space and before each end of a text. */
+function line(list) {
+  const spaces = new Set(), ends = new Set();
+  let letters = "";
+  for (const t of list) {
+    for (const [i, word] of split(t).entries()) {
+      if (i) spaces.add(letters.length);
+      letters += word;
+    }
+    ends.add(letters.length);
+  }
+  return { letters, spaces, ends };
+}
+/** They read the same when each space of one is in the other too, or may be there because a text ends. */
+const alike = (p, q) => p.letters === q.letters && [[p, q], [q, p]].every(([a, b]) => [...a.spaces].every((n) => b.spaces.has(n) || b.ends.has(n)));
+
 /** Leaves out the texts that lie over each other and read the same, however each side cuts them into pieces. */
 function unlike(a, b) {
   const all = [...a, ...b], mine = new Set(a), left = new Set(all.filter((t) => t.rect)), same = new Set();
@@ -158,8 +175,8 @@ function unlike(a, b) {
       left.delete(t);
       for (const o of left) if (mine.has(t) !== mine.has(o) && level(t.rect, o.rect) && shared(t.rect, o.rect, 0) > 3) group.add(o);
     }
-    const [here, there] = [a, b].map((side) => orders(side.filter((t) => group.has(t)), backwards([...group])).map((o) => o.map(written).join("").replaceAll(" ", "")));
-    if (here.some((l) => there.includes(l))) group.forEach((t) => same.add(t));
+    const [here, there] = [a, b].map((side) => orders(side.filter((t) => group.has(t)), backwards([...group])).map(line));
+    if (here.some((l) => there.some((m) => alike(l, m)))) group.forEach((t) => same.add(t));
   }
   return [a, b].map((side) => side.filter((t) => !same.has(t)));
 }
@@ -191,7 +208,8 @@ export function compareText(a, b) {
     const near = w.rect ? pieces.filter((p) => p.rect && meet(p, w)) : [];
     for (const row of [near, reading(near)])
       for (let i = 0; i < row.length; i++)
-        for (let j = i + 2, said = row[i].word; j <= row.length && w.word.startsWith(said); j++)
+        // Between two words of one text there is a space, so they are not one word.
+        for (let j = i + 2, said = row[i].word; j <= row.length && w.word.startsWith(said) && row[j - 1].of !== row[j - 2].of; j++)
           if ((said += row[j - 1].word) === w.word) return row.slice(i, j).forEach((p) => pieces.splice(pieces.indexOf(p), 1)), pairs.push(pair(w, { ...row[i], word: said })), false;
     return true;
   });

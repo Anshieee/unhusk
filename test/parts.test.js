@@ -207,6 +207,14 @@ test("a line reads the same however each side cuts it into pieces", () => {
   reads(line(0, "3", " of ", "5"), line(0, "5", " of ", "3"), false);
 });
 
+test("a space that is missing or in another place is a difference", () => {
+  for (const [p, q] of [["12 5", "1 25"], ["10 000", "100 00"], ["Now here", "Nowhere"], ["5 items left", "5items left"]]) reads(line(0, p), line(0, q), false);
+  reads([{ text: "Now here" }], [{ text: "Nowhere" }], false);
+  // Where a text ends there may be one, which nobody can tell from its letters.
+  reads(line(0, "5", " items left"), line(0, "5 items left"));
+  reads(line(0, "5", "items left"), line(0, "5items ", "left"));
+});
+
 test("where a line runs from right to left, its pieces may stand so", () => {
   const pieces = (more) => ["3", "/", "5"].map((text, i) => ({ text, rect: [32 - i * 16, 0, 8, 17], ...more })), word = { text: "נבחרו", rect: [0, 40, 40, 17] };
   reads(pieces({ rtl: true }), line(0, "3 / 5"));
