@@ -1,0 +1,50 @@
+# How it works
+
+unhusk runs the original once, writes down what it showed, and then holds the port to that. It never translates code.
+
+## Recording
+
+`unhusk record` starts Electron with its own entry file (`src/recorder/main.mjs`), which then loads your app's real main process. It loads the `main` file of `package.json` directly, not `npm start`. Your preload scripts, IPC, file access and network requests run as they always do. What changes:
+
+- **No window appears.** Windows are created, but kept hidden and transparent. On Linux they are drawn to a screen that exists only in memory, so no X server is needed.
+- **Time is fake.** In the page, `Date`, timers and animation frames follow a clock that moves only when a step says so. `wait 25m` takes a moment. CSS animations are taken to their end before each picture. The main process keeps the real clock, and unhusk waits for its replies to `ipcRenderer.invoke` and for network requests.
+- **Motion is reduced.** The page is told that the person prefers reduced motion, and so is the port.
+- **Input is real.** Clicks and keys go through Chromium's input system at the element's position. A click on something that is covered fails, as it would for a person.
+- **Effects are held back.** Opening links, dialogs, notifications, sounds, the clipboard, the trash, updates, restarting and quitting are written down instead of done. This is not a sandbox: what the app writes to disk itself or sends over the network does happen. `record` prints the hosts it reached.
+- **The profile is empty.** Each flow starts from a first launch, with its own home folder.
+- **Errors are kept.** What the app throws while it is recorded is printed and stored.
+
+After every step it stores a screenshot, the visible words with their positions, and the computed styles of everything painted (`seen.json`). The styles are not compared. They are there for whoever writes the port: exact colours, sizes and fonts, without guessing from a picture.
+
+V8's coverage shows which of the app's functions no flow ran. That list is the best hint for the next flow to write.
+
+`lock.json` holds a hash of every recorded file, of the plan and of the app. Built files count too; `node_modules` does not. If any of them changes, `check` refuses to go on.
+
+## Checking
+
+Rune's debug builds can already draw a scripted session to a file. unhusk turns each flow into such a script and asks for the picture and the element tree at the same moments. The port needs no test code, only an element key for each thing you click. The flags it uses are `--script --at --snap --tree --size --scale --theme --prefer reduce-motion --font-smoothing`, tried with Rune at commit `fe9b5cf`. From the tree it reads `viewport`, and for each element `text`, `value`, `rect`, `opacity`, `focused` and `caret`.
+
+Every look starts the port again with an empty home folder. If the port draws a picture and then fails, that is an error and not a result.
+
+Every step takes 630 ms on both sides, so fades have ended, and no look falls on the same moment as a one-second timer.
+
+A screen is different when any of these is true (the first is exact, the others have limits):
+
+1. **Words.** A word is visible on one side only.
+2. **Pixels.** More than 1% of pixels differ.
+3. **One square.** More than 15% of any 12 × 12 pt square differs. This is what catches a missing icon on an otherwise empty screen.
+4. **One line.** Wrong pixels form an unbroken straight line of 16 pt or more: a missing border, rule or underline.
+
+A pixel differs when its colour is outside everything the other picture has within half a point around it, in either direction. How far outside depends on the place: 8 of 255 steps on a flat surface, up to 32 next to a strong edge, where two engines smooth text differently. On our recordings a half point shift passes and a full point is red; a tint of 10 steps passes and 12 is red. The blinking caret is left out.
+
+The limits are in `unhusk.json` under `limits` (`pixels`, `block`, `line`). `check` and the report say so when they are looser than usual.
+
+The result is tied to the recording and to the port's binary. `report` and `accept` refuse a result that is older than either.
+
+## Accepting
+
+Some differences are right: a bug you did not copy, a font you replaced. `unhusk accept ID --reason "…"` writes the reason into `accepted.json` and keeps both pictures in `accepted/`. The acceptance holds while each side still looks like its picture. If either changes, the screen is red again.
+
+## Measuring
+
+`unhusk measure` opens both apps in turn, ten times each, and swaps the order every time. On macOS it takes the time until the first window is on screen, and memory as Activity Monitor counts it, over all processes. On Linux it takes memory only. Every run is kept in `measure.json`, along with how busy the machine was.

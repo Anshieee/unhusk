@@ -1,0 +1,34 @@
+# What a green check does not mean
+
+A green check means: on the screens you recorded, the port shows the same words and nearly the same pixels. That is a lot less than "the port is finished".
+
+**It only knows your flows.** A screen you did not record is a screen nobody compared. `record` lists the functions no flow ran, and `check` lists the targets you never used. Read both.
+
+**It does not look at these at all:**
+
+- the tray icon, menus, global shortcuts, window moving, resizing and focus
+- the blinking caret
+- the words of placeholders. Their pixels are compared
+- text inside frames, `<canvas>` and closed shadow roots. Their pixels are compared
+- whether a link, a dialog, a sound or a notification really happens in the port. It tells you that the original did it, so that you can try it
+- animations while they move
+- screen readers, keyboard-only use, high contrast
+- what the app writes to disk or sends over the network
+- any system other than the one you ran it on
+
+**It forgives small things.** A shift of half a point always passes. So does a flat colour that is off by up to 8 of 255 steps, and up to 32 next to a strong edge, such as inside small text. A short or dotted line can pass if it is under 16 points.
+
+**The comparison cuts both ways.** A port can be different and better. Use `accept`, and write down why.
+
+**It cannot record every app.** Known gaps in 0.1:
+
+- One window at a time. If the app opens several, choose one with `window.match`.
+- A menu bar app whose window comes from a click on the tray icon works if the window opens on `click`. Otherwise point `page` at the window's HTML file, and note that the main process does not run then.
+- Drag and drop, right clicks, scrolling, key combinations and file dialogs have no step yet.
+- The recording is not a sandbox. An app that deletes files or calls a server does so while it is recorded.
+- `<webview>`, WebGL and video are not on the fake clock.
+- Native modules must match the Electron version you record with.
+
+**It has been tried on two apps**, on one Mac. On Linux, recording and the tests have run in a container, but no Rune port was checked there. Windows has not been tried. The apps are [Pomolectron](../examples/pomolectron), written by someone else, and [Notes](../examples/notes), written for this repository. Expect rough edges with yours, and [say so](https://github.com/fatihuzuntas/unhusk/issues).
+
+**It does not write the port.** You or a coding agent does. For a large React app that is weeks of work, and unhusk does not make it smaller. It tells you when a screen is done.
