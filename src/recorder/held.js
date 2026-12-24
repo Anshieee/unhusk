@@ -64,6 +64,10 @@ function standIn(quit) {
   } else Module.register?.("./esm.js", { parentURL: import.meta.url, data: names });
 }
 
+/** The text on the clipboard that the whole app shares. The person's is neither read nor written. */
+let text = "";
+export const board = { get: () => text, set: (t) => void (text = String(t)) };
+
 /** Links, files and the clipboard. Its text also goes into every preload, so it uses only what it is given. */
 export function holdShell({ clipboard, nativeImage, shell }, note) {
   if (shell)

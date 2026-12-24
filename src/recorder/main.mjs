@@ -7,6 +7,7 @@ import path from "node:path";
 import { Session } from "node:inspector/promises";
 import { pathToFileURL } from "node:url";
 import { hold, trays } from "./held.js";
+import { ACTION_MS } from "../plan.js";
 import { Page, prepareAll, seen } from "./page.js";
 import { startReach } from "./reach.js";
 
@@ -69,7 +70,9 @@ async function mainPage() {
 async function run() {
   const page = await mainPage();
   await page.ready;
-  const out = [await page.observe(job.shots && path.join(job.shots, "0.png"))];
+  // Many apps send their page something once it is there.
+  await page.arrive(ACTION_MS);
+  const out = [await page.observe(job.shots && path.join(job.shots, "0.png"), 8)];
   if (job.list)
     return quit(0, {
       done: await page.js(`[...document.querySelectorAll("a,button,input,textarea,select,summary,[role=button],[role=tab],[role=checkbox],[role=menuitem],[onclick],[tabindex]")].filter((e) => e.checkVisibility()).map((e) => ({ tag: e.tagName.toLowerCase(), types: e.matches("textarea, input:not([type=button], [type=submit], [type=reset], [type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=image])"), id: e.id, label: (e.getAttribute("aria-label") || e.title || e.innerText || e.placeholder || e.name || "").replace(/[\\uE000-\\uF8FF]/g, "").replace(/\\s+/g, " ").trim(), path: (function p(e) { if (e.id) return "#" + CSS.escape(e.id); const q = e.parentElement; if (!q) return e.tagName.toLowerCase(); const n = [...q.children].filter((c) => c.tagName === e.tagName); return p(q) + " > " + e.tagName.toLowerCase() + (n.length > 1 ? ":nth-of-type(" + (n.indexOf(e) + 1) + ")" : ""); })(e) }))`),

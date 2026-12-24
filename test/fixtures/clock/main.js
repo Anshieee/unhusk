@@ -1,0 +1,20 @@
+// Serves its page from an address of its own, and answers, sends and asks in every way that apps do.
+const { app, BrowserWindow, clipboard, ipcMain, protocol, session } = require("electron");
+const fs = require("node:fs");
+const path = require("node:path");
+
+protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+const type = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json" };
+
+app.whenReady().then(() => {
+  protocol.handle("app", (r) => {
+    const file = path.join(__dirname, new URL(r.url).pathname);
+    return new Response(fs.readFileSync(file), { headers: { "content-type": type[path.extname(file)] } });
+  });
+  ipcMain.handle("ask", () => new Promise((r) => setTimeout(r, 5, new Date(2021, 1, 1))));
+  ipcMain.on("search", (e) => setTimeout(() => e.reply("told", "found", "5 results"), 200));
+  const win = new BrowserWindow({ width: 400, height: 600, show: false, webPreferences: { preload: path.join(__dirname, "preload.js") } });
+  win.webContents.once("did-finish-load", () => setTimeout(() => win.webContents.send("told", "notes", "3 notes"), 150));
+  win.once("ready-to-show", () => win.show());
+  win.loadURL("app://clock/index.html");
+});

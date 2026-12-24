@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { KEYS } from "../plan.js";
-import { UNSEEN, holdShell, note, noteLink, noted } from "./held.js";
+import { UNSEEN, board, holdShell, note, noteLink, noted } from "./held.js";
 import { startReach } from "./reach.js";
 
 const electron = createRequire(import.meta.url)("electron");
@@ -18,35 +18,25 @@ const GONE = /navigated or closed|context was destroyed|Cannot find (default exe
 /** What was seen of all pages and of the main process. */
 export const seen = { hosts: new Set(), thrown: [], reach: [] };
 let now = 0; // Milliseconds the app has lived on the fake clock.
-/** Questions from pages that the main process is still answering. */
-const asking = new Set();
-function count(ipc) {
-  for (const m of ["handle", "handleOnce"]) {
-    const old = ipc[m].bind(ipc);
-    ipc[m] = (channel, fn) => old(channel, async (...a) => {
-      const question = {};
-      asking.add(question);
-      try {
-        return await fn(...a);
-      } finally {
-        asking.delete(question);
-      }
-    });
-  }
-}
 
 /** Puts the clock into every preload, before the app's own. `job` is the recording's settings. */
 export function prepareAll(job) {
-  count(ipcMain);
   ipcMain.on("unhusk-note", (_e, kind, detail) => note(kind, detail));
+  ipcMain.on("unhusk-text", (e, text) => {
+    if (text != null) board.set(text);
+    e.returnValue = board.get();
+  });
   // A page that is left says when, so that the next one goes on from there.
   ipcMain.on("unhusk-time", (e, left = 0) => (e.returnValue = now = Math.max(now, left)));
   const preload = path.join(job.profile, "..", "preload.cjs");
   fs.writeFileSync(preload, `const electron = require("electron"), { ipcRenderer } = electron;
 const note = (kind, detail) => ipcRenderer.send("unhusk-note", kind, detail);
-(${CLOCK})(${Date.parse(job.clock)}, { note, time: ipcRenderer.sendSync("unhusk-time"), left: (time) => ipcRenderer.sendSync("unhusk-time", time) });
+const board = { get: () => ipcRenderer.sendSync("unhusk-text"), set: (text) => ipcRenderer.sendSync("unhusk-text", text) };
+(${CLOCK})(${Date.parse(job.clock)}, { note, board, time: ipcRenderer.sendSync("unhusk-time"), left: (time) => ipcRenderer.sendSync("unhusk-time", time) });
 (${INSIDE})();
-(${holdShell})(electron, note);
+(${holdShell})(electron, note, board);
+const { invoke } = ipcRenderer;
+ipcRenderer.invoke = (...a) => globalThis.__unhusk.during(invoke.apply(ipcRenderer, a));
 `);
   app.on("session-created", (s) => {
     s.registerPreloadScript ? s.registerPreloadScript({ type: "frame", filePath: preload }) : s.setPreloads([...s.getPreloads(), preload]);
@@ -60,9 +50,11 @@ const note = (kind, detail) => ipcRenderer.send("unhusk-note", kind, detail);
 
 export class Page {
   constructor(wc, job, quit) {
-    Object.assign(this, { wc, job, open: new Set(), frames: new Set(), late: false });
-    if (wc.ipc) count(wc.ipc);
+    Object.assign(this, { wc, job, open: new Set(), frames: new Set() });
+    this.begin();
     wc.setAudioMuted(true);
+    // A moving picture would be caught at another moment each time.
+    wc.setImageAnimationPolicy?.("noAnimation");
     wc.on("did-fail-load", (_e, code, why, url, main) => main && code !== -3 && quit(1, { error: `the window could not load ${url}: ${why}. If the app needs a development server or a build step, run that first` }));
     wc.on("render-process-gone", (_e, d) => d.reason !== "clean-exit" && quit(1, { error: `the page crashed: ${d.reason}` }));
     const load = wc.loadURL.bind(wc);
@@ -143,6 +135,9 @@ export class Page {
     await this.cdp("Runtime.enable");
     // The port is asked for reduced motion too, so both sides skip the same animations.
     await this.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    // Animations stand still like everything else, and the page's clock moves them.
+    await this.cdp("Animation.enable");
+    await this.cdp("Animation.setPlaybackRate", { playbackRate: 0 });
     seen.reach.push(await startReach((m, p) => this.cdp(m, p), (m, f) => (heard[m] = f)));
     await this.cdp("Network.enable");
     await this.cdp("Page.setInterceptFileChooserDialog", { enabled: true });
@@ -161,60 +156,82 @@ export class Page {
     return r.result.value;
   }
 
-  /** Asks the page's clock for something, and the clocks of its frames. False when the page went away. */
-  async clock(call) {
-    try {
-      await this.js(`__unhusk.${call}`);
-    } catch (e) {
-      if (GONE.test(e.message)) return false;
-      throw e;
-    }
-    for (const id of [...this.frames]) await this.js(`globalThis.__unhusk?.${call}`, id).catch(() => {});
-    return true;
+  /** What a step starts with: nothing was late, and there are three seconds to wait for files. */
+  begin() {
+    Object.assign(this, { late: false, patience: 300 });
   }
 
   /**
-   * Replies, files and a change of page arrive in real time. The fake clock stands still while this
-   * waits for them. Says whether there was anything to wait for.
+   * Asks the page's clock for something, and then the clocks of its frames. Says what time it is on
+   * the page's, or nothing when the page went away.
    */
-  async arrive() {
+  async clock(call, inFrames = () => call) {
+    let time;
+    try {
+      time = await this.js(`__unhusk.${call}`);
+    } catch (e) {
+      if (GONE.test(e.message)) return;
+      throw e;
+    }
+    for (const id of [...this.frames]) await this.js(`globalThis.__unhusk?.${inFrames(time)}`, id).catch(() => {});
+    return time;
+  }
+
+  /** Something is on its way that the page's clock does not know of: a picture, a script, another page. */
+  busy() {
+    return this.open.size > 0 || this.wc.isLoadingMainFrame();
+  }
+
+  /**
+   * Files and a change of page arrive in real time. The fake clock stands still while this waits for
+   * them, for `least` milliseconds or longer. Says whether there was anything to wait for.
+   */
+  async arrive(least = 0) {
     let any = false;
-    for (let quiet = 0, i = 0; quiet < 3 && i < 300; i++) {
+    for (let quiet = 0, from = Date.now(); quiet < 3 || Date.now() - from < least; ) {
       await nap(10);
-      const busy = this.open.size || asking.size || this.wc.isLoadingMainFrame();
-      const there = await this.clock("flush()");
+      const busy = this.busy(), there = (await this.clock("flush()")) !== undefined;
       quiet = there && !busy ? quiet + 1 : 0;
       any ||= !quiet;
-      if (i < 299) continue;
+      if (quiet || --this.patience > 0) continue;
       // Something that never ends, such as an event stream. It is not waited for again.
       this.late = true;
       this.open.clear();
-      asking.clear();
+      break;
     }
     return any;
   }
 
-  async settle() {
+  /** Lets the page finish drawing. A fixed number of frames, however long the replies took, so that two recordings are the same. */
+  async settle(frames) {
     await this.arrive();
-    // A fixed number of frames, however long the replies took, so that two recordings are the same.
     for (let i = 0; i < 20; i++) {
-      const there = await this.clock("settle()");
+      const there = (await this.clock(`settle(${frames})`)) !== undefined;
       if (!(await this.arrive()) && there) break;
     }
-    await this.js("document.fonts.ready.then(() => __unhusk.settle())");
     // A blinking caret runs on the real clock, so it is left out.
     await this.js("if (!window.__unhuskCaret) { const s = new CSSStyleSheet(); s.replaceSync('*{caret-color:transparent!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; window.__unhuskCaret = true; }");
+    await Promise.race([this.js("document.fonts.ready.then(() => 0)"), nap(3000)]);
+    await this.clock("settle(1)");
   }
 
   /** Lets time pass. A page that opens on the way goes on from where the one before it was left. */
   async pass(ms) {
-    const end = now + ms;
+    const end = now + ms, step = Math.max(100, ms / 500);
+    // Sixty frames a second, as apps that count them expect. Fewer when there would be too many.
+    const every = ms > 10000 ? Math.max(100, ms / 20000) : 1000 / 60;
+    // The main process and workers live in real time. They get as much of it as passes, up to a second.
+    const pace = Math.min(1, 1000 / ms);
     for (let there = false; now < end; ) {
-      // With frames, everyone takes a small step in turn.
-      const step = this.frames.size ? Math.min(end - now, Math.max(100, Math.ceil(ms / 500))) : end - now;
-      there = (there || (await this.clock(`start(${now})`))) && (await this.clock(`advance(${step})`));
-      if (there) now += step;
-      else await this.arrive();
+      if (this.busy()) await this.arrive();
+      there ||= (await this.clock(`start(${now})`)) !== undefined;
+      const to = Math.min(end, Math.ceil(now + step));
+      const at = there ? await this.clock(`advance(${to}, ${every}, ${pace})`, (time) => `advance(${time}, ${every})`) : undefined;
+      if (at > now) now = at;
+      if (at >= to) continue;
+      // The page is being left, or is gone already.
+      there = false;
+      await this.arrive();
     }
   }
 
@@ -231,7 +248,7 @@ export class Page {
       };
       const e = find(document);
       if (!e) return null;
-      e.scrollIntoView({ block: "nearest", inline: "nearest" });
+      e.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
       if (!e.checkVisibility({ visibilityProperty: true })) return { hidden: true };
       // A link that goes over two lines is pointed at on its first.
       const r = e.getClientRects()[0] ?? e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
@@ -264,6 +281,7 @@ export class Page {
   }
 
   async act(step) {
+    this.begin();
     const mouse = (type, x, y, o = {}) => this.cdp("Input.dispatchMouseEvent", { type, x, y, ...o });
     if (step.target) {
       const { x, y, panel } = await this.point(step.selector, step.target);
@@ -284,14 +302,13 @@ export class Page {
     await this.pass(step.ms);
   }
 
-  async observe(picture) {
-    await this.settle();
+  /** What the page shows now. A new one gets a few frames more, as no time has passed on it yet. */
+  async observe(picture, frames = 2) {
+    await this.settle(frames);
     const shown = await this.js(LOOK);
     const { data } = await this.cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
     if (picture) fs.writeFileSync(picture, Buffer.from(data, "base64"));
-    const page = await this.js("({ effects: __unhusk.effects.splice(0), errors: __unhusk.errors.splice(0) })");
-    const { late } = this;
-    this.late = false;
-    return { ...shown, effects: [...noted(), ...page.effects], errors: [...seen.thrown.splice(0), ...page.errors], late: late || undefined };
+    const page = await this.js("({ effects: __unhusk.effects.splice(0), late: __unhusk.late() })");
+    return { ...shown, effects: [...noted(), ...page.effects], errors: seen.thrown.splice(0), late: this.late || page.late || undefined };
   }
 }

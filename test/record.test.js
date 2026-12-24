@@ -53,6 +53,10 @@ async function interrupted() {
 }
 
 before(async () => {
+  const clock = recorded("clock", {
+    window: { width: 400, height: 600 }, targets: Object.fromEntries(["go", "leave", "reach", "busy", "fail"].map((id) => [id, `#${id}`])),
+    flows: { all: ["click go", "wait 4s", "wait 1m", "click go"], leave: ["click leave", "wait 10s"], reach: ["click reach", "wait 3s"], busy: ["click busy", "click fail"] },
+  });
   hung = runApp(loadPlan(placed("stuck", stuck)), { timeout: 8000 }).catch((e) => e);
   stopped = interrupted();
   const tray = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", flows: { start: ["wait 1s"] } });
@@ -64,7 +68,7 @@ before(async () => {
       reach: ["click reach"], throws: ["click throw"], long: ["wait 1h"], save: ["wait 1s", "click save"], time: ["wait 5s", "click time"], next: ["wait 10s", "click next", "wait 3s"], soon: ["click soon", "wait 5s"], never: ["click never"],
     },
   });
-  await tray;
+  await Promise.all([tray, clock]);
   lock = JSON.parse(fs.readFileSync(path.join(dir, "recording/lock.json"), "utf8"));
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -119,6 +123,55 @@ test("the next page goes on where the one before it was left", () => {
   // It opens by itself in the middle of a wait.
   assert.deepEqual(words(seen("soon")[2]), ["Opened at 12:00:02", "3 ticks, 12:00:05"]);
 });
+
+const has = (look, ...all) => all.forEach((x) => assert.ok(words(look).includes(x), `"${x}" is not in ${words(look).join(" | ")}`));
+
+test("a page that opens by itself opens when it was asked to, with no frame in it either", () => assert.deepEqual(words(seen("leave", "clock")[2]), ["Opened at 12:00:02", "8 seconds"]));
+
+test("the clock waits for every answer, so what asks again and again does so on time", () => {
+  const [, , first, minute] = seen("all", "clock");
+  has(first, "invoked 5 times", "fetched 5 times", "saved 5 times");
+  has(minute, "invoked 65 times", "fetched 65 times", "saved 65 times");
+});
+
+test("what the main process or a worker sends by itself has a moment to arrive", () => {
+  const [open, went] = seen("all", "clock");
+  has(open, "3 notes");
+  has(went, "5 results", "Counted");
+});
+
+test("timers fall where they should, between promises, whole milliseconds and those of the preload", () => {
+  const [, went, later] = seen("all", "clock");
+  has(went, "whole true", "a1a2a3a4a5");
+  has(later, "100 steps in 3000", "aborted after 2000", "posted after 2000");
+  const drawn = Number(words(later).find((w) => w.endsWith(" frames"))?.split(" ")[0]);
+  assert.ok(drawn >= 58 && drawn <= 68, `${drawn} frames in a second`);
+});
+
+test("animations keep to the clock, in shadow roots too", () => {
+  const [open, went, later, minute] = seen("all", "clock");
+  has(open, "Item", "In the shadow");
+  has(went, "Your file was saved", "Copied!", "Slide 1");
+  assert.ok(!words(went).includes("Item"));
+  has(later, "Your file was saved", "Slide 3", "Faded in");
+  assert.ok(!words(later).includes("Copied!"));
+  has(minute, "Slide 31");
+  assert.ok(!words(minute).includes("Your file was saved"));
+});
+
+test("an event is as old as the clock says", () => {
+  has(seen("all", "clock")[1], "1 clicks");
+  has(seen("all", "clock")[4], "2 clicks");
+});
+
+test("a page that waits by reading the clock gets on, and hears of its own errors", () => {
+  const [, busy, fail] = seen("busy", "clock");
+  has(busy, "Done", "All good");
+  has(fail, "Went wrong: Uncaught Error: in a timer");
+  assert.ok(fail.errors.some((e) => e.startsWith("Error: in a timer")), fail.errors.join());
+});
+
+test("a date from elsewhere is a date", () => has(seen("reach", "clock")[1], "dates are dates"));
 
 test("the same steps give the same recording", () => {
   assert.deepEqual(seen("keys"), seen("same-keys"));

@@ -60,7 +60,7 @@ export function runApp(plan, extra, signal) {
   const home = path.join(tmp, "home");
   fs.mkdirSync(home);
   fs.writeFileSync(path.join(tmp, "job.json"), JSON.stringify(job));
-  const flags = [`--force-device-scale-factor=${plan.window.scale}`, "--force-color-profile=srgb", "--disable-renderer-backgrounding", `--lang=${plan.locale}`, "--use-mock-keychain", "--password-store=basic"];
+  const flags = [`--force-device-scale-factor=${plan.window.scale}`, "--force-color-profile=srgb", "--disable-renderer-backgrounding", "--disable-smooth-scrolling", `--lang=${plan.locale}`, "--use-mock-keychain", "--password-store=basic"];
   const [program, ...args] = command(electron, plan.window.scale);
   return new Promise((resolve, reject) => {
     // In a group of its own, so that what the app started can be stopped along with it.
