@@ -1,0 +1,57 @@
+{
+  "app": "electron",
+  "page": "electron/index.html",
+  "window": {
+    "width": 300,
+    "height": 250,
+    "scale": 2
+  },
+  "targets": {
+    "start": "#start",
+    "stop": "#stop",
+    "reset": "#reset",
+    "theme": "button[title='Toggle theme']",
+    "short": "a[href='#short']",
+    "long": "a[href='#long']",
+    "pomodoro": "a[href='#pomodoro']",
+    "start-long": {
+      "electron": "#long_start",
+      "port": "start"
+    }
+  },
+  "flows": {
+    "count down": [
+      "click start",
+      "wait 65s",
+      "click stop",
+      "wait 10s",
+      "click start",
+      "wait 1s",
+      "click reset"
+    ],
+    "dark": [
+      "click theme",
+      "click short",
+      "hover long",
+      "click theme",
+      "hover long"
+    ],
+    "tabs": [
+      "click long",
+      "click start-long",
+      "wait 3s",
+      "click pomodoro"
+    ],
+    "resume at 24-05": [
+      "click start",
+      "wait 54600ms",
+      "click stop",
+      "click start",
+      "wait 1s"
+    ]
+  },
+  "port": {
+    "check": "port/target/debug/pomolectron",
+    "release": "port/target/release/pomolectron"
+  }
+}
