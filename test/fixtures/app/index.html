@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <style>
   body { font: 14px Helvetica; margin: 12px } p { margin: 4px 0 }
+  .sale { position: relative; width: 100px; border: 1px solid } .sale::after { content: "Sale"; position: absolute; right: 4px; top: -3px; width: 40px; height: 12px }
   .tag::before { content: "New " } .tag::after { content: attr(data-more) / "spoken" }
   .list { height: 40px; overflow: hidden } .list p { height: 20px; margin: 0 }
   .quiet { position: absolute; width: 1px; height: 1px; overflow: hidden }
@@ -22,7 +23,7 @@
 <select id="city"><option>Ankara</option><option selected>Izmir</option></select> <input type="submit">
 <input type="date" value="2024-03-05"> <input type="time" value="14:30">
 <input type="month" value="2024-03"> <input type="datetime-local" value="2024-03-05T14:30">
-<div class="tag" data-more=" of two">row</div>
+<div class="tag" data-more=" of two">row</div><div class="sale" id="sale">Shoes</div>
 <div class="list"><p>In sight</p><p>Also in sight</p><p>Below the edge</p><div id="tip" popover>On top</div></div>
 <span class="quiet">For screen readers</span> <span style="font-family: 'Material Icons'">home</span>
 <script>

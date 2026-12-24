@@ -150,12 +150,6 @@ test("only the packages that ship are weighed, wherever npm put them", { skip: p
   fs.rmSync(dir, { recursive: true });
 });
 
-test("words", () => {
-  const t = (...a) => a.map((text) => ({ text }));
-  assert.deepEqual(compareText(t("Buy milk", "1 left"), t("Buy", "milk", "1", "left")), { missing: [], extra: [] });
-  assert.deepEqual(compareText(t("a", "a"), t("a", "b")), { missing: ["a"], extra: ["b"] });
-});
-
 test("words have to be in the same place and order", () => {
   const same = { missing: [], extra: [] }, t = (text, ...rect) => ({ text, rect });
   // The rows touch, and the port's boxes are wider and taller than the letters in them.
@@ -172,6 +166,8 @@ test("words have to be in the same place and order", () => {
   assert.deepEqual(compareText(clock, [t("24:59", 0, 0, 90, 20)]), same);
   assert.deepEqual(compareText([t("24:59", 0, 0, 90, 20)], clock), same);
   assert.deepEqual(compareText(clock, [t("59:24", 0, 0, 90, 20)]).extra, ["59:24"]);
+  assert.deepEqual(compareText([t("Buy milk", 0, 0, 64, 17), t("1 left", 80, 0, 48, 17)], [t("Buy", 0, 0, 24, 17), t("milk", 32, 0, 32, 17), t("1", 80, 0, 8, 17), t("left", 96, 0, 32, 17)]), same);
+  assert.deepEqual(compareText([t("a", 0, 0, 8, 17), t("a", 0, 20, 8, 17)], [t("a", 0, 0, 8, 17), t("b", 0, 20, 8, 17)]), { missing: ["a"], extra: ["b"] });
   // One paragraph, or one text per line of it.
   assert.deepEqual(compareText([t("one two three four", 0, 0, 80, 34)], [t("one two", 0, 0, 80, 17), t("three four", 0, 17, 80, 17)]), same);
 });
@@ -209,7 +205,6 @@ test("a line reads the same however each side cuts it into pieces", () => {
 
 test("a space that is missing or in another place is a difference", () => {
   for (const [p, q] of [["12 5", "1 25"], ["10 000", "100 00"], ["Now here", "Nowhere"], ["5 items left", "5items left"]]) reads(line(0, p), line(0, q), false);
-  reads([{ text: "Now here" }], [{ text: "Nowhere" }], false);
   // Where a text ends there may be one, which nobody can tell from its letters.
   reads(line(0, "5", " items left"), line(0, "5 items left"));
   reads(line(0, "5", "items left"), line(0, "5items ", "left"));
@@ -226,7 +221,7 @@ test("where a line runs from right to left, its pieces may stand so", () => {
 });
 
 test("characters that take no room do not count", () => {
-  for (const [a, b] of [["foo/\u200Bbar", "foo/bar"], ["Kranken\u00ADhaus", "Krankenhaus"], ["\u2068Ada\u2069 left", "Ada left"], ["\u2714\uFE0E Done", "\u2714 Done"]]) reads([{ text: a }], [{ text: b }]);
+  for (const [a, b] of [["foo/\u200Bbar", "foo/bar"], ["Kranken\u00ADhaus", "Krankenhaus"], ["\u2068Ada\u2069 left", "Ada left"], ["\u2714\uFE0E Done", "\u2714 Done"]]) reads(line(0, a), line(0, b));
 });
 
 test("the port gets the same moments as the original", () => {

@@ -44,8 +44,16 @@
   const drawn = (e) => (e.shadowRoot ? e.shadowRoot.childNodes : e.tagName === "SLOT" && e.assignedNodes().length ? e.assignedNodes() : e.childNodes);
   /** Whether the pieces of a line begin at the right here. */
   const rtl = (c) => c.direction === "rtl" || undefined;
-  /** Text a stylesheet puts before or after an element. Counters are not read. */
-  const added = (e, where) => {
+  /** Where something begins that is placed in this element. */
+  const corner = (e, c, r = e.getClientRects()[0] ?? e.getBoundingClientRect()) => [r.x + parseFloat(c.borderLeftWidth) - e.scrollLeft, r.y + parseFloat(c.borderTopWidth) - e.scrollTop];
+  /** The box of such a text when it is placed freely. No script can ask for it, but the browser says how it came about. */
+  const placed = (c, [x, y]) => {
+    const n = (...names) => names.reduce((sum, name) => sum + (parseFloat(c[name]) || 0), 0), m = new DOMMatrix(c.transform);
+    const around = (a, b) => (c.boxSizing === "border-box" ? 0 : n(`padding${a}`, `padding${b}`, `border${a}Width`, `border${b}Width`));
+    return { x: x + n("left", "marginLeft") + m.e, y: y + n("top", "marginTop") + m.f, width: n("width") + around("Left", "Right"), height: n("height") + around("Top", "Bottom") };
+  };
+  /** Text a stylesheet puts before or after an element. Counters are not read. `from` is where placed things begin. */
+  const added = (e, where, from) => {
     const c = getComputedStyle(e, where);
     if (/^(none|normal)$/.test(c.content) || c.display === "none" || c.visibility !== "visible" || c.opacity === "0" || icons(c)) return;
     let said = "";
@@ -54,8 +62,7 @@
       if (part[0] !== '"') return;
       said += part.slice(1, -1).replace(/\\(.)/g, "$1");
     }
-    // It has no box of its own that a script could ask for. Placed freely, it may be anywhere.
-    if (clean(said)) text.push({ text: cased(clean(said), e, c.textTransform), rect: /absolute|fixed/.test(c.position) ? undefined : box(e.getBoundingClientRect()), rtl: rtl(c) });
+    if (clean(said)) text.push({ text: cased(clean(said), e, c.textTransform), rect: box(from[c.position] ? placed(c, from[c.position]) : e.getBoundingClientRect()), rtl: rtl(c) });
   };
   /** Words a control shows that are not text in the page. */
   const label = (e) => {
@@ -73,9 +80,10 @@
   const all = [0, 0, W, H];
   /**
    * `area` is what may be seen of an element by where it is placed: in the flow, `absolute` or
-   * `fixed`. Something placed freely leaves a scrolling box that is not its container.
+   * `fixed`. Something placed freely leaves a scrolling box that is not its container, and begins
+   * at the corner of that: `from`.
    */
-  const walk = (e, area) => {
+  const walk = (e, area, from) => {
     const c = getComputedStyle(e);
     if (!drawnAtAll(e, c)) return;
     const apart = !/^(inline|contents)$/.test(c.display) || /^(br|img|svg|canvas|video|iframe)$/i.test(e.tagName);
@@ -107,11 +115,12 @@
     const flow = across || down ? cut(mine, across ? r.left : -Infinity, down ? r.top : -Infinity, across ? r.right : Infinity, down ? r.bottom : Infinity) : mine;
     const holds = ["transform", "translate", "rotate", "scale", "filter", "backdropFilter", "perspective"].some((k) => (c[k] ?? "none") !== "none") || /layout|paint|strict|content/.test(c.contain) || /transform|filter|perspective/.test(c.willChange);
     const next = { flow, absolute: holds || c.position !== "static" ? flow : area.absolute, fixed: holds ? flow : area.fixed };
-    if (here) added(e, "::before");
+    const start = { absolute: holds || c.position !== "static" ? corner(e, c) : from.absolute, fixed: holds ? corner(e, c) : from.fixed };
+    if (here) added(e, "::before", start);
     // Text that is not in an element of its own has a place on the page even where it is not drawn.
     const shut = c.contentVisibility === "hidden" || (e.tagName === "DETAILS" && !e.open);
     for (const n of drawn(e)) {
-      if (n.nodeType === 1) walk(n, next);
+      if (n.nodeType === 1) walk(n, next, start);
       if (n.nodeType !== 3 || !n.data) continue;
       const ahead = /^\s/.test(n.data) ? " " : before;
       before = n.data.at(-1);
@@ -121,9 +130,9 @@
       const q = g.getBoundingClientRect();
       if (inside(q, flow)) text.push({ text: cased(clean(n.data), n.parentElement ?? e, c.textTransform, ahead), rect: box(q), rtl: rtl(c) });
     }
-    if (here) added(e, "::after");
+    if (here) added(e, "::after", start);
     if (apart) before = " ";
   };
-  walk(document.body, { flow: all, absolute: all, fixed: all });
+  walk(document.body, { flow: all, absolute: all, fixed: all }, { absolute: [-scrollX, -scrollY], fixed: [0, 0] });
   return { title: document.title, zoom: zoom === 1 ? undefined : zoom, text, elements };
 }

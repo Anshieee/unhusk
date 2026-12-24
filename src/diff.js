@@ -117,18 +117,17 @@ const UNSEEN = /[\u00AD\u061C\u200B\u200E\u200F\u202A-\u202E\u2060\u2066-\u2069\
 const written = (t) => t.text.normalize("NFC").replace(UNSEEN, "");
 const split = (t) => written(t).split(" ").filter(Boolean);
 /** `of` is the text that a word is in, `at` its place there, and `wide` about how wide it is. */
-const words = (list) => list.flatMap((t, of) => split(t).map((word, at) => ({ word, rect: t.rect, rtl: t.rtl, of, at, wide: t.rect && (t.rect[2] * word.length) / written(t).length })));
+const words = (list) => list.flatMap((t, of) => split(t).map((word, at) => ({ word, rect: t.rect, rtl: t.rtl, of, at, wide: (t.rect[2] * word.length) / written(t).length })));
 
 /** How much two boxes [x, y, width, height] share, across (0) or down (1), give or take a point. */
 const shared = (a, b, i) => Math.min(a[i] + a[i + 2], b[i] + b[i + 2]) - Math.max(a[i], b[i]) + 1;
 /** In the same line when they share half of the lower one. */
 const level = (a, b) => shared(a, b, 1) >= Math.min(a[3], b[3]) / 2;
 /** Two words are in the same place when their texts share half of the smaller one, or enough for the word. */
-const meet = (a, b) => !a.rect || !b.rect || (level(a.rect, b.rect) && shared(a.rect, b.rect, 0) >= Math.min(a.rect[2] / 2, b.rect[2] / 2, a.wide, b.wide));
+const meet = (a, b) => level(a.rect, b.rect) && shared(a.rect, b.rect, 0) >= Math.min(a.rect[2] / 2, b.rect[2] / 2, a.wide, b.wide);
 
 /** Texts or words by their places: line by line, and in a line from left to right, or `back`. */
 function reading(list, back) {
-  if (list.some((w) => !w.rect)) return list;
   const middle = (w) => w.rect[1] + w.rect[3] / 2, out = [];
   for (const w of [...list].sort((a, b) => middle(a) - middle(b))) {
     const line = out.at(-1);
@@ -146,7 +145,7 @@ const backwards = (list) => list.some((t) => t.rtl || RIGHT_TO_LEFT.test(t.text 
  * too, unless a place speaks against it. `back` is for lines that may stand from right to left.
  */
 function orders(list, back) {
-  const over = ({ rect: t }, { rect: o }) => t && o && (t[1] + t[3] <= o[1] + 1 || (level(t, o) && t[0] + t[2] <= o[0] + 1));
+  const over = ({ rect: t }, { rect: o }) => t[1] + t[3] <= o[1] + 1 || (level(t, o) && t[0] + t[2] <= o[0] + 1);
   return [reading(list), ...(back ? [reading(list, true)] : []), ...(back || !list.some((t, i) => i && over(t, list[i - 1])) ? [list] : [])];
 }
 
@@ -168,7 +167,7 @@ const alike = (p, q) => p.letters === q.letters && [[p, q], [q, p]].every(([a, b
 
 /** Leaves out the texts that lie over each other and read the same, however each side cuts them into pieces. */
 function unlike(a, b) {
-  const all = [...a, ...b], mine = new Set(a), left = new Set(all.filter((t) => t.rect)), same = new Set();
+  const all = [...a, ...b], mine = new Set(a), left = new Set(all), same = new Set();
   for (const first of left) {
     const group = new Set([first]);
     for (const t of group) {
@@ -205,7 +204,7 @@ export function compareText(a, b) {
   let missing = left.filter((l) => !take(l, new Set())), extra = right.filter((_, j) => !taken.has(j));
   const pairs = [...taken].map(([j, l]) => ({ l, r: right[j] }));
   const joined = (whole, pieces, pair) => whole.filter((w) => {
-    const near = w.rect ? pieces.filter((p) => p.rect && meet(p, w)) : [];
+    const near = pieces.filter((p) => meet(p, w));
     for (const row of [near, reading(near)])
       for (let i = 0; i < row.length; i++)
         // Between two words of one text there is a space, so they are not one word.

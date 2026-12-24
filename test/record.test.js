@@ -127,6 +127,11 @@ test("texts that run from right to left say so", () => {
   assert.ok(right[0].rect[0] > right[2].rect[0], JSON.stringify(right));
 });
 
+test("text that a stylesheet places freely has its place", () => {
+  const { text, elements } = seen("keys")[0], [x, y] = elements.find((e) => e.path === "#sale").rect;
+  assert.deepEqual(text.find((t) => t.text === "Sale").rect, [x + 1 + 100 - 4 - 40, y + 1 - 3, 40, 12]);
+});
+
 test("words the browser adds are read", () => {
   const t = words(seen("keys")[0]);
   for (const x of ["Izmir", "Submit", "03/05/2024", "02:30 PM", "March 2024", "03/05/2024, 02:30 PM"]) assert.ok(t.includes(x), `${x} is not in ${t.join("|")}`);
