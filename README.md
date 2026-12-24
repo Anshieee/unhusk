@@ -29,7 +29,7 @@ unhusk answers that part. It plays your Electron app through a list of steps, hi
 
 The first complete port looked finished to us. unhusk then found a missing focus outline, a tab that turned the wrong colour under the pointer, focus that jumped to the wrong button after a click, a missing border on a tab, and a button that did not stay lit once clicked.
 
-This app was recorded from its window's page, without its main process, because its window opens from the tray. [What that leaves out](docs/limits.md).
+It was recorded from its window's page alone, without its main process, so that the example needs none of the app's own packages. [What that leaves out](docs/limits.md).
 
 Sizes are the unpackaged app with its Electron 45.8.2 against the stripped release binary, on an Apple silicon Mac. Memory and launch time depend on your machine: `unhusk measure` takes them on yours.
 
