@@ -211,7 +211,8 @@ export async function record(plan, log) {
 }
 
 /** A file that an app runs or shows. An app may write others into its own folder while it runs. */
-const CODE = /\.([cm]?js|html?|css) \w+$/;
+const PART = /\.([cm]?js|html?|css|wasm|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf) \w+$/i;
+const nameOf = (line) => line.slice(0, line.lastIndexOf(" "));
 
 async function recordInto(folder, plan, log) {
   let versions;
@@ -241,8 +242,9 @@ async function recordInto(folder, plan, log) {
     writeJson(path.join(dir, "seen.json"), readJson(path.join(dir, "seen.json")));
     log(`${bold(flow.name)} ${dim(plural(steps.length + 1, "look"))}`);
   });
-  const now = sources(plan), changed = before.filter((l) => CODE.test(l) && !now.includes(l)).map((l) => l.slice(0, l.lastIndexOf(" ")));
+  const now = sources(plan), was = new Set(before), is = new Set(now), changed = before.filter((l) => PART.test(l) && !is.has(l)).map(nameOf);
   if (changed.length) throw new Problem(`the app changed while it was recorded: ${changed.slice(0, 3).join(", ")}. Run: unhusk record`);
+  const wrote = [...new Set([...was.symmetricDifference(is)].map(nameOf))];
   fs.rmSync(path.join(folder, "pid"));
   const unreached = Object.keys(ran).filter((k) => !ran[k]).sort(new Intl.Collator("en", { numeric: true }).compare);
   writeJson(path.join(folder, "lock.json"), { version: 1, plan: sha256(planKey(plan)), app: whole(now), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached, minified: [...minified].sort(), elsewhere: [...elsewhere].sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
@@ -252,6 +254,7 @@ async function recordInto(folder, plan, log) {
   if (empty.length) log(yellow(`The first screen of "${empty.join('", "')}" is empty. Look at its picture before you trust this recording.`));
   if (late.length) log(yellow(`The app was still loading something or waiting for an answer after 3 seconds, so these pictures were taken without it: ${late.sort().join(", ")}`));
   if (errors.length) log(yellow(`The app itself threw errors while it was recorded:\n${[...new Set(errors)].slice(0, 8).map((e) => `  ${e}`).join("\n")}`));
+  if (wrote.length) log(yellow(`These files in the app's folder changed while it was recorded: ${wrote.slice(0, 3).join(", ")}${wrote.length > 3 ? ` and ${wrote.length - 3} more` : ""}. If the app wrote them, one flow may show what another one left there.`));
   if (hosts.size) log(`${dim("The app went online while recording:")} ${[...hosts].sort().join(", ")}`);
 }
 

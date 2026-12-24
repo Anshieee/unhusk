@@ -54,10 +54,12 @@ test("a window with nothing in it may be the wrong one, and is named", async () 
 
 test("an app that changes while it is recorded is not recorded", async () => {
   const p = project("moving", "narrow", { app: "app", flows: { a: [], b: [] } }), at = (f) => path.join(p.dir, "app", f);
-  // What the app writes itself is no such change.
+  // What the app writes itself is no such change, but it is said.
   const said = [];
   await record(loadPlan(p.file), (s) => (said.push(s), fs.writeFileSync(at("data.json"), "{}")));
   assert.ok(said.includes("a 1 look"));
-  await assert.rejects(record(loadPlan(p.file), () => fs.appendFileSync(at("index.html"), " ")), /the app changed while it was recorded: index\.html\./);
+  assert.match(said.join("\n"), /files in the app's folder changed while it was recorded: data\.json\./);
+  fs.writeFileSync(at("logo.svg"), "<svg/>");
+  for (const f of ["index.html", "logo.svg"]) await assert.rejects(record(loadPlan(p.file), () => fs.appendFileSync(at(f), " ")), new RegExp(`the app changed while it was recorded: ${f}\\.`));
 });
 });
