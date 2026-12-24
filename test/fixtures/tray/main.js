@@ -1,6 +1,10 @@
 // A menu bar app written as ES modules: its window opens when its icon is clicked.
+import { setTimeout as sleep } from "node:timers/promises";
 import { app, BrowserWindow, nativeImage, Tray } from "electron";
 
+// Such a file may take its time. Electron waits for it.
+await sleep(800);
+const early = app.isReady();
 await app.whenReady();
 const tray = new Tray(nativeImage.createEmpty());
 tray.setToolTip("Tray app");
@@ -9,5 +13,5 @@ tray.on("click", (_event, bounds) => {
   win.show();
   // Asked of Electron itself, because the recorder tells the app that its window is there.
   const seen = process.platform !== "linux" && BrowserWindow.prototype.isVisible.call(win);
-  win.loadFile("index.html", { query: { state: `${seen ? "on screen" : "kept hidden"} in ${Intl.DateTimeFormat().resolvedOptions().timeZone}` } });
+  win.loadFile("index.html", { query: { state: `${early ? "too early, " : ""}${seen ? "on screen" : "kept hidden"} in ${Intl.DateTimeFormat().resolvedOptions().timeZone}` } });
 });
