@@ -66,10 +66,12 @@ export async function startReach(send, on, roots) {
 
   const add = async () => {
     const { result } = await send("Profiler.takePreciseCoverage");
+    // Not when it is parsed: Electron 30 often crashes when it is asked for a source that early.
+    for (const s of scripts.values()) s.naming ??= naming(s).catch(() => {});
+    // All of them, as V8 forgets a script whose functions are gone, and a minified one is to be listed.
+    await Promise.all([...scripts.values()].map((s) => s.naming));
     for (const s of result) {
-      const script = scripts.get(s.scriptId);
-      // Not when it is parsed: Electron 30 often crashes when it is asked for a source that early.
-      const name = script && (await (script.naming ??= naming(script).catch(() => {})));
+      const name = await scripts.get(s.scriptId)?.naming;
       if (!name) continue;
       for (const f of s.functions) {
         const { startOffset: at, count } = f.ranges[0];
