@@ -27,7 +27,7 @@ A green check means: on the screens you recorded, the port shows the same words 
 
 - One window at a time. If the app opens several, choose one with `window.match`. An app that uses `BaseWindow` instead of `BrowserWindow` cannot be recorded.
 - A menu bar app whose window comes from a click on the tray icon works if the window opens on `click`. Otherwise point `page` at the window's HTML file, and note that the main process does not run then.
-- Drag and drop, right clicks, scrolling, key combinations and file dialogs have no step yet.
+- Drag and drop, right clicks, scrolling, key combinations and file dialogs have no step yet. Neither has the menu of a `<select>`, which belongs to the system: go to it with `press Tab` and type the first letters of the option.
 - The recording is not a sandbox. An app that deletes files or calls a server does so while it is recorded.
 - The main process, web workers, `<webview>`, WebGL, video and frames from another site keep the real clock. An app that counts time in its main process does not get further during a `wait`.
 - What a timer asks of the main process during a `wait` is answered when the wait is over.

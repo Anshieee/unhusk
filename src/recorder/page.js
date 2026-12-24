@@ -232,16 +232,20 @@ export class Page {
       const e = find(document);
       if (!e) return null;
       e.scrollIntoView({ block: "nearest", inline: "nearest" });
-      const r = e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+      if (!e.checkVisibility({ visibilityProperty: true })) return { hidden: true };
+      // A link that goes over two lines is pointed at on its first.
+      const r = e.getClientRects()[0] ?? e.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
       let h = document.elementFromPoint(x, y);
       while (h?.shadowRoot && h !== e) {
         const i = h.shadowRoot.elementFromPoint(x, y);
         if (!i || i === h) break;
         h = i;
       }
-      return { x, y, hit: !!h && (e.contains(h) || h.contains(e)), over: h && h.tagName.toLowerCase() + (h.id ? "#" + h.id : "") };
+      const through = getComputedStyle(e).pointerEvents === "none" && h?.contains(e);
+      return { x, y, panel: e.matches("select:not([multiple], [size]), input[type=color]") && e.localName, hit: !!h && (e.contains(h) || through), over: h && h.tagName.toLowerCase() + (h.id ? "#" + h.id : "") };
     })()`);
     if (!p) throw new Error(`target "${name}": nothing matches ${selector}`);
+    if (p.hidden) throw new Error(`target "${name}" (${selector}) is hidden`);
     if (!p.hit) throw new Error(`target "${name}" (${selector}) is covered by ${p.over ?? "nothing (off screen)"}`);
     return p;
   }
@@ -262,7 +266,8 @@ export class Page {
   async act(step) {
     const mouse = (type, x, y, o = {}) => this.cdp("Input.dispatchMouseEvent", { type, x, y, ...o });
     if (step.target) {
-      const { x, y } = await this.point(step.selector, step.target);
+      const { x, y, panel } = await this.point(step.selector, step.target);
+      if (panel && step.do !== "hover") throw new Error(`target "${step.target}" opens a panel of the system, which unhusk cannot see.${panel === "select" ? ' Go to it with "press Tab" and type the first letters of the option' : ""}`);
       await mouse("mouseMoved", x, y);
       for (let n = 1; n <= { click: 1, "double-click": 2, hover: 0 }[step.do]; n++) {
         await mouse("mousePressed", x, y, { button: "left", buttons: 1, clickCount: n });

@@ -111,13 +111,14 @@ test("a recording that fails leaves the old one alone", async () => {
   const file = path.join(dir, "unhusk.json"), before = fs.readFileSync(file, "utf8");
   const lockFile = path.join(dir, "recording/lock.json"), old = fs.readFileSync(lockFile, "utf8");
   const p = JSON.parse(before);
-  p.targets.gone = "#gone";
-  p.flows = { broken: ["click gone"] };
-  fs.writeFileSync(file, JSON.stringify(p));
-  await assert.rejects(record(loadPlan(file), () => {}), /flow "broken": step 1 \(click gone\): target "gone": nothing matches #gone/);
+  Object.assign(p.targets, { gone: "#gone", hidden: "[type=file]", city: "#city" });
+  await Promise.all(Object.entries({ gone: /flow "broken": step 1 \(click gone\): target "gone": nothing matches #gone/, hidden: /\(\[type=file\]\) is hidden/, city: /opens a panel of the system.*press Tab/ }).map(async ([target, says]) => {
+    fs.writeFileSync(`${file}.${target}`, JSON.stringify({ ...p, flows: { broken: [`click ${target}`] } }));
+    const plan = loadPlan(`${file}.${target}`);
+    await assert.rejects(record({ ...plan, recording: target === "gone" ? plan.recording : `${plan.recording}-${target}` }, () => {}), says);
+  }));
   assert.equal(fs.readFileSync(lockFile, "utf8"), old);
   assert.ok(!fs.existsSync(path.join(dir, "recording.new")));
-  fs.writeFileSync(file, before);
 });
 
 test("errors of the app itself are kept", () => {
