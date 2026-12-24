@@ -103,6 +103,7 @@ test("the recording touches nothing outside itself", () => {
   assert.deepEqual(effects.map((e) => e.kind).sort(), ["copy", "copy", "copy", "download", "menu", "open-dialog", "open-url", "open-url", "open-window", "relaunch", "speech", "trash"]);
   assert.deepEqual(effects.filter((e) => e.kind === "copy").map((e) => e.message).sort(), ["text: Still", "text: copied by the app", "text: copied by the page"]);
   assert.ok(words(seen("reach")[1]).includes("copied by the page"));
+  assert.ok(!JSON.stringify(effects).includes(root), "a path of this machine is in the recording");
   assert.ok(fs.existsSync(path.join(dir, "app/main.js")));
   assert.ok(!fs.existsSync(path.join(os.homedir(), "unhusk-recorder-exam.txt")));
 });

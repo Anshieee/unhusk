@@ -84,7 +84,10 @@ async function run() {
       throw new Error(`${doing}: ${e.message}`);
     }
   }
-  fs.writeFileSync(job.out, JSON.stringify(out));
+  // Folders of this machine have no place in a recording that others read.
+  const folders = [[job.app, "app"], [path.dirname(job.profile), "temporary"]].flatMap(([dir, name]) => [dir, fs.realpathSync(dir)].flatMap((d) => [[pathToFileURL(d).href, name], [d, name]]));
+  const short = (_key, v) => (typeof v === "string" ? folders.reduce((s, [dir, name]) => s.replaceAll(dir, name), v) : v);
+  fs.writeFileSync(job.out, JSON.stringify(out, short));
   // The main process names a file by its real path, a page by the path it was opened with.
   const roots = [fs.realpathSync(job.app), job.app].map((p) => p.split(path.sep).join("/") + "/");
   const ran = {};
