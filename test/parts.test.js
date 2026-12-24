@@ -8,7 +8,7 @@ import { comparePixels, compareText } from "../src/diff.js";
 import { LIMITS, loadPlan, parseStep, slug } from "../src/plan.js";
 import { decode, encode } from "../src/png.js";
 import { script, visible } from "../src/port.js";
-import { scan } from "../src/scan.js";
+import { printScan, scan } from "../src/scan.js";
 import { pool } from "../src/util.js";
 
 const canvas = (w, h, rgb = [255, 255, 255]) => {
@@ -252,4 +252,15 @@ test("scan finds what an app uses", () => {
   const names = JSON.stringify(r);
   for (const n of ["BrowserWindow", "Notification", "shell"]) assert.ok(names.includes(n), n);
   assert.deepEqual(r.channels.map((c) => [c.name, c.main.length, c.page.length]), [["notes:help", 1, 1], ["notes:read", 1, 1], ["notes:write", 1, 1]]);
+  assert.doesNotMatch(printScan(r), /\*/);
+});
+
+test("scan tells the answers in Rune's own table from those of unhusk", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
+  fs.writeFileSync(path.join(dir, "package.json"), "{}");
+  fs.writeFileSync(path.join(dir, "main.js"), 'const { shell, webUtils } = require("electron");\nipcMain.handle("open", () => shell.beep(webUtils));');
+  const r = scan(dir), said = printScan(r);
+  assert.deepEqual(r.items.map((i) => [i.name, i.ours]), [["shell", undefined], ["webUtils", true]]);
+  assert.match(said, /shell  .*\n  webUtils\*  [^]*\n1 message between page and main process[^]*except those marked \*/);
+  fs.rmSync(dir, { recursive: true });
 });
