@@ -92,7 +92,7 @@ test("an app is recorded once at a time, and what an interrupted recording left 
   const dir = folder("twice", { "app/package.json": {}, "app/index.js": "", "unhusk.json": plan, "recording.new/pid": String(process.pid) });
   const { code, said } = unhusk("record", "-C", dir);
   assert.equal(code, 2);
-  assert.match(said, /is being recorded already/);
+  assert.match(said, new RegExp(`is being recorded already, by process ${process.pid}\\. Wait until that is done, or delete recording\\.new if that process is not unhusk`));
   assert.ok(fs.existsSync(path.join(dir, "recording.new/pid")));
   // No process has such a number.
   fs.writeFileSync(path.join(dir, "recording.new/pid"), "999999999");

@@ -199,8 +199,10 @@ export async function record(plan, log) {
   findElectron(plan);
   const fresh = `${plan.recording}.new`, owner = path.join(fresh, "pid");
   spare(plan.recording);
-  if (!fs.existsSync(owner)) spare(fresh);
-  else if (running(Number(fs.readFileSync(owner, "utf8")))) throw new Problem("this app is being recorded already. Wait until that is done");
+  const by = fs.existsSync(owner) && Number(fs.readFileSync(owner, "utf8"));
+  if (by === false) spare(fresh);
+  // The system may have given the number of one that was killed to another program.
+  else if (running(by)) throw new Problem(`this app is being recorded already, by process ${by}. Wait until that is done, or delete ${path.relative(plan.dir, fresh)} if that process is not unhusk`);
   fs.rmSync(fresh, { recursive: true, force: true });
   fs.mkdirSync(fresh);
   const drop = finallyDo(() => fs.rmSync(fresh, { recursive: true, force: true }));
