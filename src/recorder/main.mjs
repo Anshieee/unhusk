@@ -48,7 +48,12 @@ hold(quit);
 prepareAll(job);
 app.setPath("userData", job.profile);
 app.setPath("sessionData", job.profile);
-electron.nativeTheme.themeSource = job.dark ? "dark" : "light";
+
+// An app may ask for the system's theme. That is the one in unhusk.json, not the one of this computer.
+const { nativeTheme } = electron, theme = Object.getOwnPropertyDescriptor(nativeTheme, "themeSource"), system = job.dark ? "dark" : "light";
+let source = "system";
+theme.set.call(nativeTheme, system);
+Object.defineProperty(nativeTheme, "themeSource", { ...theme, get: () => source, set: (to) => (theme.set.call(nativeTheme, to === "system" ? system : to), (source = to)) });
 
 // The main process goes online in its own ways: Node's http, fetch and Electron's net.
 diagnostics.subscribe("http.client.request.start", ({ request: r }) => seen.hosts.add(r.getHeader("host") ?? r.host));
@@ -141,12 +146,12 @@ async function run() {
     } catch (e) {
       throw left ? new Error(`the window ${left} closed, and the app shows no other one`) : e;
     }
+    opened = true;
     [page, name] = [pages.get(win.webContents), address(win)];
     if (left) moves.push([left, name]);
     page.follows = false;
     await page.ready;
     // A page may show other things when it is wider, so it is listed at the size that the app gave its window.
-    opened = true;
     const [width, height] = win.getContentSize();
     if (job.list && width && height) await page.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: job.scale, mobile: false });
     // Many apps send their page something once it is there.

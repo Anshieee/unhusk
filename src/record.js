@@ -63,12 +63,14 @@ export function runApp(plan, extra, signal) {
   fs.mkdirSync(home);
   fs.writeFileSync(path.join(tmp, "job.json"), JSON.stringify(job));
   const flags = [`--force-device-scale-factor=${plan.window.scale}`, "--force-color-profile=srgb", "--disable-renderer-backgrounding", "--disable-smooth-scrolling", `--lang=${plan.locale}`, "--use-mock-keychain", "--password-store=basic"];
+  // The page is told its language by DevTools. The main process asks the system, each by its own means.
+  const language = plan.locale.replaceAll("-", "_"), spoken = process.platform === "darwin" ? ["-AppleLanguages", `(${plan.locale})`, "-AppleLocale", language] : [];
   const [program, ...args] = command(electron, plan.window.scale);
   return new Promise((resolve, reject) => {
     // In a group of its own, so that what the app started can be stopped along with it.
     const group = process.platform !== "win32";
-    const p = spawn(program, [...args, ...flags, path.join(import.meta.dirname, "recorder/main.mjs")], {
-      detached: group, env: { ...process.env, ...homeAt(home), TZ: plan.timezone, UNHUSK_JOB: path.join(tmp, "job.json"), ELECTRON_RUN_AS_NODE: undefined, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"],
+    const p = spawn(program, [...args, ...flags, path.join(import.meta.dirname, "recorder/main.mjs"), ...spoken], {
+      detached: group, env: { ...process.env, ...homeAt(home), TZ: plan.timezone, LC_ALL: `${language}.UTF-8`, LANGUAGE: undefined, UNHUSK_JOB: path.join(tmp, "job.json"), ELECTRON_RUN_AS_NODE: undefined, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"],
     });
     const kill = () => {
       try {

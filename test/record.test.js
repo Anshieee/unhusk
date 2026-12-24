@@ -17,7 +17,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
 const dir = path.join(root, "app");
 const seen = (flow, of = "app") => JSON.parse(fs.readFileSync(path.join(root, of, "recording", flow, "seen.json"), "utf8"));
 const words = (look) => look.text.map((t) => t.text);
-let lock, hung, stopped, opened, port, waits, clicked;
+let lock, hung, stopped, opened, port, waits, clicked, systems;
 
 /** Puts one of the apps in fixtures/ into a folder of its own. */
 function placed(name, plan, as = name) {
@@ -66,14 +66,19 @@ before(async () => {
     return runApp(plan, { patience: match === "Nothing" ? 5 : 20, steps: plan.flows[0].steps, shots: plan.dir, out }).then(({ moves }) => ({ moves, looks: JSON.parse(fs.readFileSync(out, "utf8")).map(words) }), (e) => e.message);
   });
   stopped = interrupted();
-  /** What a menu bar app shows when this is its main process. "open" is what its icon does. */
-  const tray = (as, main, patience = 20) => {
-    const plan = loadPlan(placed("tray", { flows: { a: [] } }, as)), out = path.join(plan.dir, "seen.json");
-    fs.writeFileSync(path.join(plan.app, "main.js"), `import { app, BrowserWindow, nativeImage, Tray } from "electron";
-      const page = (win, name) => win.loadURL(\`data:text/html,<p>\${name}</p>\`);
-      app.on("ready", () => { const icon = new Tray(nativeImage.createEmpty()); ${main} });`);
+  /** What an app shows when this is what its main process does. */
+  const shows = (as, main, patience = 20, settings = {}) => {
+    const plan = loadPlan(placed("tray", { flows: { a: [] }, ...settings }, as)), out = path.join(plan.dir, "seen.json");
+    fs.writeFileSync(path.join(plan.app, "main.js"), `import { app, BrowserWindow, nativeImage, nativeTheme, Tray } from "electron";
+      const page = (win, name) => win.loadURL(\`data:text/html,<p>\${encodeURIComponent(name)}</p><script>document.body.append(matchMedia("(prefers-color-scheme: dark)").matches ? "Dark" : "Light")</script>\`);
+      app.on("ready", () => { ${main} });`);
     return runApp(plan, { patience, shots: plan.dir, out }).then(() => words(JSON.parse(fs.readFileSync(out, "utf8"))[0]), (e) => e.message);
   };
+  const tray = (as, main, patience) => shows(as, `const icon = new Tray(nativeImage.createEmpty()); ${main}`, patience);
+  // The theme and the language that the main process gets from the system.
+  const asks = `const was = nativeTheme.themeSource; nativeTheme.themeSource = "system";
+    page(new BrowserWindow(), [was, nativeTheme.themeSource, nativeTheme.shouldUseDarkColors, new Date(Date.UTC(2026, 0, 31, 12)).toLocaleDateString(), process.platform === "darwin" ? app.getPreferredSystemLanguages() : ""].join(" "));`;
+  systems = [shows("system", asks), shows("system-dark", asks, 20, { dark: true, locale: "de-DE" })];
   clicked = [
     tray("with-helper", 'page(new BrowserWindow({ show: false }), "Helper"); icon.on("click", () => page(new BrowserWindow(), "Popover"));'),
     tray("filled-later", 'const win = new BrowserWindow({ show: false }); icon.on("click", () => (page(win, "Popover"), win.show()));'),
@@ -126,7 +131,7 @@ test("a menu bar app opens its window, no window shows, and its main process is 
 
 test("the icon of a menu bar app is clicked when no window shows, and only then is that said", async () => {
   const [helper, later, menu, blank] = await Promise.all(clicked);
-  assert.deepEqual([helper, later], [["Popover"], ["Popover"]]);
+  assert.deepEqual([helper, later], [["Popover", "Light"], ["Popover", "Light"]]);
   assert.match(menu, /^the app opened no window within 4 s, also not after a click on its tray icon\./);
   assert.match(blank, /^the window that the app shows was still empty after 4 s\. /);
 });
@@ -134,6 +139,11 @@ test("the icon of a menu bar app is clicked when no window shows, and only then 
 test("of two windows the one that the app shows first is recorded, however slow its page is, and the other one is named", () => {
   for (const flow of ["a", "b"]) assert.ok(!words(seen(flow, "two")[0]).includes("Second"), words(seen(flow, "two")[0]).join("|"));
   assert.match(said.two, /The app shows other windows too, which are in no picture: data:text\/html,<p>Second<\/p>\. To record one of them, set "window": \{ "match"/);
+});
+
+test("the system that an app asks about is the one in unhusk.json, and not this computer", async () => {
+  const mac = (s) => (process.platform === "darwin" ? ` ${s}` : "");
+  assert.deepEqual(await Promise.all(systems), [[`system system false 1/31/2026${mac("en-US")}`, "Light"], [`system system true 31.1.2026${mac("de-DE")}`, "Dark"]]);
 });
 
 test("an app that Electron itself would never open is told why", async () => assert.match(await waits, /^the app's main file had not loaded after 3 s.*"await app\.whenReady\(\)" at its top level waits for ever/));

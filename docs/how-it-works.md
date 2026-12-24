@@ -68,7 +68,7 @@ To record, only `app` and `flows` are needed. Paths start from the folder of `un
 | `electron` | The Electron program, when it is not installed in the app |
 | `window` | `width`, `height` and `scale` (800, 600 and 2 when left out). `match` is a part of the address of the window to record, for an app that opens several |
 | `clock`, `timezone`, `locale` | When and where the app believes to be: `"2026-01-01T12:00:00Z"`, `"UTC"` and `"en-US"` when left out |
-| `dark` | `true` records on a system in dark mode, and asks the port for its dark theme |
+| `dark` | `true` records on a system in dark mode, and asks the port for its dark theme. This computer's own setting does not count |
 | `targets` | A name for each element that a step uses: a CSS selector, or `{ "electron": "#add", "port": "plus" }` when the port's key is not that name |
 | `flows` | Lists of steps: `click NAME`, `double-click NAME`, `hover NAME`, `type TEXT`, `press KEY`, and `wait` with `ms`, `s`, `m` or `h` |
 | `port` | `check` is the debug build, `release` the one to measure, and `args` a list of arguments that both get |
