@@ -229,7 +229,7 @@ test("the weight in the report is that of the port as it is now", async () => {
   build(3e6);
   await run(p);
   await measure(p.plan(), { sizeOnly: true }, () => {});
-  assert.match(fs.readFileSync(report(p.plan()), "utf8"), /Size on disk<\/th><td>0\.0 MB<\/td><td>3\.0 MB<\/td>/);
+  assert.match(fs.readFileSync(report(p.plan()), "utf8"), /Size on disk<\/th><td>0\.0 MB<\/td><td>3\.0 MB<\/td><td>\d+\.\d× more<\/td>/);
   build(4e6);
   const html = fs.readFileSync(report(p.plan()), "utf8");
   assert.match(html, /built again after it was measured/);

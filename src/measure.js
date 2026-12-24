@@ -158,7 +158,8 @@ export async function measure(plan, { runs = 10, sizeOnly = false }, log) {
 export const rows = (r) => {
   const { electron: e, port: p } = r.sides;
   const mb = (n) => `${(n / MB).toFixed(n < 10 * MB ? 1 : 0)} MB`;
-  const line = (label, a, b, f) => [label, a == null ? "not measured" : f(a), b == null ? "not measured" : f(b), a && b ? `${(a / b).toFixed(1)}×` : ""];
+  const times = (a, b) => (a >= b ? `${(a / b).toFixed(1)}× less` : `${(b / a).toFixed(1)}× more`);
+  const line = (label, a, b, f) => [label, a == null ? "not measured" : f(a), b == null ? "not measured" : f(b), a && b ? times(a, b) : ""];
   return [
     line("Size on disk", e.bytes, p.bytes, mb),
     line("Compressed", e.zipped, p.zipped, mb),
