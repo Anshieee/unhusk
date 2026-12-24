@@ -1,0 +1,9 @@
+name: Something is missing
+description: A step, a check or an app unhusk cannot handle yet
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you were trying to do
+      description: Which app, which screen or behaviour, and where unhusk stopped.
+    validations: { required: true }

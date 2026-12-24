@@ -1,0 +1,21 @@
+name: Something is wrong
+description: unhusk crashed, could not record an app, or judged a screen wrongly
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happened
+      options: ["It said a screen was the same, and it is not", "It said a screen was different, and it is not", "It could not record or start an app", "Something else"]
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to see it
+      description: The command, its output, and your unhusk.json. A link to the app if it is public.
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: macOS 27.2, Node 24, Electron 45, unhusk 0.1.0
+    validations: { required: true }
