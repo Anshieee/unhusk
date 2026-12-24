@@ -102,10 +102,10 @@ export function runApp(plan, extra, signal) {
   });
 }
 
-/** The Rust project of the port, when it sits inside the app's folder. */
-function crate(plan) {
+/** The Rust project of the port, when it sits inside this folder. */
+function crate(plan, home) {
   if (!plan.port?.check) return null;
-  for (let d = path.dirname(plan.port.check); d !== plan.app && inside(d, plan.app); d = path.dirname(d)) if (fs.existsSync(path.join(d, "Cargo.toml"))) return d;
+  for (let d = path.dirname(plan.port.check); d !== home && inside(d, home); d = path.dirname(d)) if (fs.existsSync(path.join(d, "Cargo.toml"))) return d;
   return null;
 }
 
@@ -118,19 +118,18 @@ const LITTER = /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/;
 /** Every file the app may run, built files included, with its hash. What unhusk and the port write is left out. */
 function sources(plan) {
   const app = fs.realpathSync(plan.app), been = new Set();
-  const ours = [plan.recording, `${plan.recording}.new`, plan.results, plan.accepted, `${plan.accepted}.json`, plan.file, crate(plan)].filter(Boolean);
-  const rust = fs.existsSync(path.join(plan.app, "Cargo.toml")); // The port shares the app's own folder.
-  const mine = (f) => ours.some((o) => inside(f, o)) || (rust && /(\.rs|[\\/]Cargo\.(toml|lock))$/.test(f)) || LITTER.test(path.basename(f));
+  // A page from elsewhere comes with what lies around it.
+  const homes = [plan.app, ...(plan.page && !inside(plan.page, plan.app) ? [path.dirname(plan.page)] : [])];
+  const ours = [plan.recording, `${plan.recording}.new`, plan.results, plan.accepted, `${plan.accepted}.json`, plan.file, ...homes.map((d) => crate(plan, d))].filter(Boolean);
+  const shared = homes.filter((d) => fs.existsSync(path.join(d, "Cargo.toml"))); // The port lies in the same folder.
+  const mine = (f) => ours.some((o) => inside(f, o)) || (/(\.rs|[\\/]Cargo\.(toml|lock))$/.test(f) && shared.some((d) => inside(f, d))) || LITTER.test(path.basename(f));
   // A link may lead to all programs of the system. A folder counts when it lies next to the app or in it, once.
   const follow = (link) => {
     const to = fs.existsSync(link) && fs.realpathSync(link);
     return to && (!fs.statSync(to).isDirectory() || (inside(to, path.dirname(app)) && !inside(app, to) && !been.has(to) && Boolean(been.add(to))));
   };
-  const files = [...walk(plan.app, idle, follow)];
-  // A page from elsewhere comes with what lies around it, unless that is the folder of unhusk.json.
-  const around = plan.page && !inside(plan.page, plan.app) && path.dirname(plan.page);
-  if (around) files.push(...(inside(plan.file, around) ? [plan.page] : walk(around, idle, follow)));
-  return files.filter((f) => !mine(f)).map((f) => `${path.relative(plan.app, f).split(path.sep).join("/")} ${sha256(fs.readFileSync(f))}`);
+  const files = new Set(homes.flatMap((d) => [...walk(d, idle, follow)]));
+  return [...files].filter((f) => !mine(f)).map((f) => `${path.relative(plan.app, f).split(path.sep).join("/")} ${sha256(fs.readFileSync(f))}`);
 }
 const whole = (files) => sha256(files.join("\n"));
 /** Tells one version of the app from the next. */

@@ -31,7 +31,11 @@ function project() {
     fs.writeFileSync(file, JSON.stringify(p));
   };
   edit((p) => (p.port.check = path.join(import.meta.dirname, "fixtures/port.js")));
-  return { dir, edit, plan: () => loadPlan(file) };
+  const plan = () => loadPlan(file), lock = path.join(dir, "recording/lock.json");
+  const put = (f, what = "1") => (fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }), fs.writeFileSync(path.join(dir, f), what));
+  /** Makes the recording fit the app as it is now, as if it was recorded again. */
+  const keep = () => fs.writeFileSync(lock, JSON.stringify({ ...JSON.parse(fs.readFileSync(lock, "utf8")), app: version(plan()), plan: sha256(planKey(plan())) }));
+  return { dir, edit, plan, put, keep };
 }
 const run = async (p, fault = "none") => {
   p.edit((x) => (x.port.args = ["--fault", fault]));
@@ -215,24 +219,38 @@ test("the port's project may lie around the app", () => {
   assert.throws(() => openRecording(p.plan()), /Electron app changed/);
 });
 
+/** Which of these files are not the app's: a change in one goes unnoticed. */
+const unnoticed = (p, files) => files.filter((f) => {
+  p.keep();
+  fs.appendFileSync(path.join(p.dir, f), "2");
+  try {
+    return openRecording(p.plan());
+  } catch (e) {
+    assert.match(e.message, /Electron app changed/);
+  }
+});
+
 test("a change of the app is noticed wherever it keeps its files", { skip: process.platform === "win32" }, () => {
-  const p = project(), lock = path.join(p.dir, "recording/lock.json");
-  const put = (f, what = "1") => (fs.mkdirSync(path.dirname(path.join(p.dir, f)), { recursive: true }), fs.writeFileSync(path.join(p.dir, f), what));
+  const p = project();
   // A folder that is only called "target", links, and a page from elsewhere.
-  for (const f of ["electron/target/a.js", "shared/b.js", "electron/native/Cargo.toml", "electron/native/target/built", "elsewhere.js", "dist/index.html", "dist/c.js"]) put(f);
+  for (const f of ["electron/target/a.js", "shared/b.js", "electron/native/Cargo.toml", "electron/native/target/built", "elsewhere.js", "dist/index.html", "dist/c.js"]) p.put(f);
   for (const [name, to] of [["shared", "../shared"], ["b.js", "../shared/b.js"], ["up", ".."], ["round", "."], ["nowhere", "../gone"]]) fs.symlinkSync(to, path.join(p.dir, "electron", name));
   p.edit((x) => (x.page = "dist/index.html"));
-  const keep = () => fs.writeFileSync(lock, JSON.stringify({ ...JSON.parse(fs.readFileSync(lock, "utf8")), app: version(p.plan()), plan: sha256(planKey(p.plan())) }));
-  for (const f of ["electron/index.html", "electron/target/a.js", "shared/b.js", "dist/index.html", "dist/c.js"]) {
-    keep();
-    openRecording(p.plan());
-    put(f, "2");
-    assert.throws(() => openRecording(p.plan()), /Electron app changed/, f);
-  }
-  keep();
   // Neither what Cargo builds is the app's, nor all that lies around it because a link leads there.
-  for (const f of ["electron/native/target/built", "elsewhere.js"]) put(f, "2");
-  openRecording(p.plan());
+  const others = ["electron/native/target/built", "elsewhere.js"];
+  assert.deepEqual(unnoticed(p, ["electron/index.html", "electron/target/a.js", "shared/b.js", "dist/index.html", "dist/c.js", ...others]), others);
+});
+
+test("a page next to unhusk.json comes with what lies around it, except for the port and what unhusk writes", () => {
+  const p = project(), others = ["port/src/main.rs", "port/assets/logo.svg", "accepted/a.png", "results/check.json"];
+  for (const f of ["page.html", "page.css", "port/Cargo.toml", ...others]) p.put(f);
+  p.edit((x) => ((x.page = "page.html"), (x.port.check = "port/target/debug/port")));
+  assert.deepEqual(unnoticed(p, ["page.html", "page.css", ...others]), others);
+  // The port may be the whole folder.
+  p.put("Cargo.toml");
+  p.put("src/main.rs");
+  p.edit((x) => (x.port.check = "target/debug/port"));
+  assert.deepEqual(unnoticed(p, ["page.css", "src/main.rs", "Cargo.lock"]), ["src/main.rs", "Cargo.lock"]);
 });
 
 test("the weight in the report is that of the port as it is now", async () => {
