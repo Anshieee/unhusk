@@ -142,6 +142,10 @@ test("page, preload and frames share one clock", () => {
   assert.match(words(seen("time")[2]).join("|"), new RegExp(`Page 12:00:05\\.000, preload 12:00:05 5, frame ${frame}, 12:00:05 PM`));
 });
 
+test("what a frame does outside the window is noted", () => {
+  assert.deepEqual(seen("time")[1].effects.map((e) => e.kind), parseInt(lock.versions.electron) < 35 ? [] : ["open-dialog"]);
+});
+
 test("the next page goes on where the one before it was left", () => {
   assert.deepEqual(words(seen("next")[2]), ["Opened at 12:00:10", "0 ticks"]);
   assert.deepEqual(words(seen("next")[3]), ["Opened at 12:00:10", "3 ticks, 12:00:13"]);

@@ -87,7 +87,7 @@ export class Page {
       await this.ready;
       return load(...a);
     };
-    wc.openDevTools = wc.focus = wc.showDefinitionForSelection = () => {};
+    wc.openDevTools = wc.toggleDevTools = wc.inspectElement = wc.focus = wc.showDefinitionForSelection = () => {};
     wc.isFocused = () => true;
     wc.print = () => note("print");
     // These would go to the person's clipboard. The page has the app's own: see inside.js.
@@ -358,6 +358,7 @@ export class Page {
     const { data } = await this.cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
     if (picture) fs.writeFileSync(picture, Buffer.from(data, "base64"));
     const page = await this.js("({ effects: __unhusk.effects.splice(0), late: __unhusk.late() })");
+    for (const id of [...this.frames]) page.effects.push(...((await this.js("globalThis.__unhusk?.effects.splice(0)", id).catch(() => null)) ?? []));
     return { ...shown, effects: [...noted(), ...page.effects], errors: seen.thrown.splice(0), late: this.late || page.late || undefined };
   }
 }

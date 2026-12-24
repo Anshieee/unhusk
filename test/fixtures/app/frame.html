@@ -1,2 +1,5 @@
 <!doctype html>
-<script>setInterval(() => parent.postMessage("tick", "*"), 1000);</script>
+<script>
+  setInterval(() => parent.postMessage("tick", "*"), 1000);
+  setTimeout(() => globalThis.showOpenFilePicker?.().catch(() => {}), 1000);
+</script>
