@@ -7,6 +7,7 @@ import { after, describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { accept, check, lastCheck } from "../src/check.js";
 import { loadPlan, planKey } from "../src/plan.js";
+import { look } from "../src/port.js";
 import { openRecording, version } from "../src/record.js";
 import { report } from "../src/report.js";
 import { sha256 } from "../src/util.js";
@@ -56,6 +57,13 @@ for (const fault of ["missing button", "wrong colour", "moved 4 pt", "missing ti
 
 test("a port that crashes is an error, not a pass", async () => {
   await assert.rejects(run(project(), "crash"), /did not draw/);
+});
+
+test("a port that does not end is stopped", async () => {
+  const p = project(), dir = path.join(p.dir, "write-two-notes");
+  fs.mkdirSync(dir);
+  p.edit((x) => (x.port.args = ["--fault", "hangs"]));
+  await assert.rejects(look(p.plan(), p.plan().flows[0], 0, dir, undefined, 1500), /did not end within 1\.5 s at "write two notes" look 0/);
 });
 
 test("a port that draws and then fails is an error too", async () => {

@@ -47,6 +47,7 @@ const faults = {
   },
   "fails after drawing": () => (process.exitCode = 1, console.error("panicked at the end")),
   crash: () => process.exit(3),
+  hangs: () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0),
   "empty tree": () => (tree = () => "{}"),
   "half a tree": () => (tree = () => '{"viewport": [360,'),
   "half a picture": () => (picture = () => encode(img).subarray(0, 2000)),
