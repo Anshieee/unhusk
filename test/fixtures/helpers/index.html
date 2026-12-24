@@ -2,12 +2,14 @@
 <meta charset="utf-8">
 <style>body { font: 14px Helvetica; margin: 10px } p { margin: 4px 0 } webview { width: 200px; height: 80px }</style>
 <button id="add">Add</button> <button id="ask">Ask</button>
-<p id="sum">No sum</p><p id="state">No news</p><p id="view">Not ready</p>
+<p id="sum">No sum</p><p id="state">No news</p><p id="view">Not ready</p><p id="late"></p>
 <webview src="inner.html"></webview>
 <script>
   const $ = (id) => document.getElementById(id), view = document.querySelector("webview");
   api.hear((text) => ($("state").textContent = text));
   view.addEventListener("dom-ready", () => ($("view").textContent = "Ready"));
+  // Asked for in the middle of a long wait, in which a moment of real time is a second.
+  setTimeout(async () => ($("late").textContent = `Loaded at ${(await import("./late.js")).at}`), 60000);
   $("add").onclick = async () => ($("sum").textContent = `The sum is ${await api.sum([1, 2, 3])}`);
   $("ask").onclick = async () => ($("view").textContent = await view.executeJavaScript("document.body.innerText"));
 </script>

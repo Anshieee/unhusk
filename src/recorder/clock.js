@@ -11,19 +11,22 @@
   let running = null;
   let leading = false;
   let leaving = false; // Another page was asked for, so this one may be gone in a moment.
+  let acted = true; // The app did something, so it may have asked for a file.
   const timers = new Map();
   let frames = new Map(), drawing = new Map();
   const effects = [];
   let note = (kind, detail = {}) => void effects.push({ kind, ...detail });
   const tell = (what, detail) => document.dispatchEvent(new CustomEvent(`unhusk-${what}`, { detail }));
   const hear = (what, fn) => document.addEventListener(`unhusk-${what}`, (e) => fn(e.detail));
-  // The text on the clipboard. The preload knows the one that the whole app shares, and the page asks it.
-  let text = "";
-  const board = { get: () => (tell("paste"), text), set: (t) => ((text = t), tell("copy", t)) };
+  // The page asks its preload for what only the main process knows: the text on the clipboard that the
+  // whole app shares, and whether a file is on its way. `stop` says that it has waited long enough.
+  let text = "", loading = false;
+  const board = { get: () => (tell("paste"), text), set: (t) => ((text = t), tell("copy", t)), loads: (stop) => ((loading = false), tell("loads", stop), loading) };
 
   /** An app that waits by reading the clock over and over gets further in the end. */
   const read = () => (++reads > 1e5 ? ++now : now);
   const call = (fn, args) => {
+    acted = true;
     try {
       typeof fn === "function" ? fn(...args) : (0, eval)(String(fn));
     } catch (e) {
@@ -152,6 +155,24 @@
       for (const [id, since] of asked) if (patience < 0 || at - since > 3000) (late = true), asked.delete(id);
     }
   };
+  /**
+   * A picture, a script or an `import()` also comes in real time. Waits for it, and says whether there was one.
+   * What happens then takes a moment, and the app may ask for the next one.
+   */
+  const files = async () => {
+    if (!acted) return false;
+    acted = false;
+    for (const from = real.now(); ; await nap(2)) {
+      const long = real.now() - from > 3000;
+      if (!board.loads(long)) {
+        late ||= long;
+        break;
+      }
+      acted = true;
+    }
+    if (acted) await nap(5);
+    return acted;
+  };
   globalThis.navigation?.addEventListener("navigate", (e) => {
     if (leaving || e.destination.sameDocument || e.downloadRequest != null) return;
     leaving = true;
@@ -239,13 +260,14 @@
       await answers();
       if (leaving) return;
       const t = due(end), other = next(end), at = Math.min(t?.at ?? end, other);
+      if (at > now && (await files())) continue;
       if (at > now && early(at) > 0) {
         await nap(Math.min(early(at), 10));
         continue;
       }
       if (!t && other === Infinity) return move(end);
       if (t?.at < other) fire(t);
-      else move(other), tell("fire", other);
+      else move(other), (acted = true), tell("fire", other);
       await hop();
       running = null;
     }
@@ -268,7 +290,7 @@
     await hop();
   };
   const lead = (work) => async (...a) => {
-    leading = true;
+    leading = acted = true;
     leaving = false;
     unpose();
     try {
@@ -300,6 +322,7 @@
       globalThis.__unhusk.start(side.time);
       hear("paste", () => tell("text", board.get()));
       hear("copy", (t) => board.set(t));
+      hear("loads", (stop) => tell("loading", board.loads(stop)));
       addEventListener("pagehide", () => side.left(now));
     },
     /**
@@ -349,6 +372,7 @@
     if (!leading) draw();
   });
   hear("text", (t) => (text = t));
+  hear("loading", (is) => (loading = is));
   // Whichever of the two is there first, the page learns the time before its own scripts run.
   if (preload) {
     globalThis.__unhusk.join(preload);

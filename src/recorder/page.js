@@ -63,6 +63,12 @@ export function prepareAll(job) {
     if (text != null) board.set(text);
     e.returnValue = board.get();
   });
+  // Only DevTools hears of every file that a page asks for. The page wants to know before its clock moves.
+  ipcMain.on("unhusk-loads", (e, stop) => {
+    const open = [...pages].find((p) => p.wc === e.sender)?.open;
+    if (stop) open?.clear();
+    e.returnValue = open?.size > 0;
+  });
   // A page that is left says when, so that the next one goes on from there.
   ipcMain.on("unhusk-time", (e, left = 0) => {
     if (![...pages].some((p) => p.wc === e.sender && p.follows)) now = Math.max(now, left);
@@ -71,7 +77,7 @@ export function prepareAll(job) {
   const preload = path.join(job.profile, "..", "preload.cjs");
   fs.writeFileSync(preload, `const electron = require("electron"), { ipcRenderer } = electron;
 const note = (kind, detail) => ipcRenderer.send("unhusk-note", kind, detail);
-const board = { get: () => ipcRenderer.sendSync("unhusk-text"), set: (text) => ipcRenderer.sendSync("unhusk-text", text) };
+const board = { get: () => ipcRenderer.sendSync("unhusk-text"), set: (text) => ipcRenderer.sendSync("unhusk-text", text), loads: (stop) => ipcRenderer.sendSync("unhusk-loads", stop) };
 (${CLOCK})(${Date.parse(job.clock)}, { note, board, time: ipcRenderer.sendSync("unhusk-time"), left: (time) => ipcRenderer.sendSync("unhusk-time", time) });
 (${INSIDE})();
 (${holdShell})(electron, note, board);

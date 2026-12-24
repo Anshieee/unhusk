@@ -199,6 +199,8 @@ test("another window and a <webview> live on the clock of the page they work for
   assert.deepEqual([...data.subarray(at, at + 3)], [255, 204, 0]);
 });
 
+test("a file that comes in the middle of a long wait comes at once", () => has(seen("ask", "helpers")[2], "Loaded at 01:00.000"));
+
 test("a page that lies over the window's own is in no picture, which is said", () => assert.match(said.helpers, /lays other pages over its window .*: app\/inner\.html\./));
 
 test("an app that needs a port for itself is recorded one flow at a time", () => {
