@@ -52,7 +52,8 @@ export function look(plan, flow, i, dir) {
   for (const f of [`${base}.png`, `${base}.tree.json`]) fs.rmSync(f, { force: true });
   // Every look is a first launch: the port gets an empty home, and what it saves is thrown away.
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-home-"));
-  const env = { ...process.env, ...homeAt(home) };
+  // Rune has no flag for the time of day, so a port that shows it can start from this one.
+  const env = { ...process.env, ...homeAt(home), TZ: plan.timezone, UNHUSK_CLOCK: plan.clock };
   return new Promise((resolve, reject) => {
     execFile(plan.port.check, args, { timeout: 120000, maxBuffer: 1 << 24, cwd: plan.dir, env }, (err, out, log) => {
       fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 });

@@ -25,7 +25,7 @@ async function recorded(name, plan) {
 }
 
 before(async () => {
-  const tray = recorded("tray", { window: { width: 200, height: 100 }, flows: { start: ["wait 1s"] } });
+  const tray = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", flows: { start: ["wait 1s"] } });
   await recorded("app", {
     window: { width: 300, height: 480 },
     targets: { inside: ".inside", ...Object.fromEntries(["field", "ask", "reach", "throw", "save", "time", "never", "next", "soon"].map((id) => [id, `#${id}`])) },
@@ -39,7 +39,7 @@ before(async () => {
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-test("a menu bar app opens its window, and no window shows", () => assert.deepEqual(words(seen("start", "tray")[0]), ["kept hidden"]));
+test("a menu bar app opens its window, no window shows, and its main process is in the same place", () => assert.deepEqual(words(seen("start", "tray")[0]), ["kept hidden in Asia/Tokyo"]));
 
 test("typing sends real keys", () => {
   const looks = seen("keys");

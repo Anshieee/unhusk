@@ -26,7 +26,7 @@ Rune's debug builds can already draw a scripted session to a file. unhusk turns 
 
 A text counts as visible, on both sides, when more than a pixel of it is inside the window and inside every box around it that cuts. A row that is half scrolled away counts with all its words. So does text that something else covers: unhusk does not know what lies on top.
 
-Every look starts the port again with an empty home folder. If the port draws a picture and then fails, that is an error and not a result.
+Every look starts the port again with an empty home folder, in the recording's time zone. If the port draws a picture and then fails, that is an error and not a result.
 
 Every step takes 630 ms on both sides, so fades have ended, and no look falls on the same moment as a one-second timer.
 

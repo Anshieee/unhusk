@@ -43,7 +43,7 @@ export function runApp(plan, extra) {
   const flags = [`--force-device-scale-factor=${plan.window.scale}`, "--force-color-profile=srgb", "--disable-renderer-backgrounding", `--lang=${plan.locale}`, "--use-mock-keychain", "--password-store=basic", ...(process.platform === "linux" ? HEADLESS : [])];
   return new Promise((resolve, reject) => {
     const p = spawn(electron, [...flags, path.join(import.meta.dirname, "recorder/main.mjs")], {
-      env: { ...process.env, ...homeAt(home), UNHUSK_JOB: path.join(tmp, "job.json"), ELECTRON_RUN_AS_NODE: undefined, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, ...homeAt(home), TZ: plan.timezone, UNHUSK_JOB: path.join(tmp, "job.json"), ELECTRON_RUN_AS_NODE: undefined, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "", err = "";
     p.stdout.on("data", (d) => (out += d));

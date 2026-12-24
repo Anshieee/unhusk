@@ -63,7 +63,7 @@ npx unhusk check                   # play the port and compare
 npx unhusk report                  # one HTML file with everything
 ```
 
-A target is a CSS selector in the original and an element `.key("new")` in the port. That key is all the port has to do. Steps are `click`, `double-click`, `hover`, `type`, `press` and `wait`; `wait 25m` takes a moment.
+A target is a CSS selector in the original and an element `.key("new")` in the port. That key is all the port has to do, unless it shows [a date or the time of day](docs/limits.md). Steps are `click`, `double-click`, `hover`, `type`, `press` and `wait`; `wait 25m` takes a moment.
 
 **The port has to be a Rune debug build.** unhusk drives it through the flags Rune's debug builds have, so no test code is needed. [Which flags](docs/how-it-works.md#checking).
 

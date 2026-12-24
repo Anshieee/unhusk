@@ -9,5 +9,5 @@ tray.on("click", (_event, bounds) => {
   win.show();
   // Asked of Electron itself, because the recorder tells the app that its window is there.
   const seen = process.platform !== "linux" && BrowserWindow.prototype.isVisible.call(win);
-  win.loadFile("index.html", { query: { state: seen ? "on screen" : "kept hidden" } });
+  win.loadFile("index.html", { query: { state: `${seen ? "on screen" : "kept hidden"} in ${Intl.DateTimeFormat().resolvedOptions().timeZone}` } });
 });

@@ -47,5 +47,7 @@ const faults = {
   crash: () => process.exit(3),
 };
 faults[arg("--fault")]();
+// The time of day of the recording, for a port that shows it.
+if (process.env.TZ !== "UTC" || process.env.UNHUSK_CLOCK !== "2026-01-01T12:00:00Z") throw new Error("no clock");
 fs.writeFileSync(snap, encode(img));
 fs.writeFileSync(arg("--tree"), JSON.stringify({ viewport: [360, 420], elements: text.map((t) => ({ text: t.text, rect: t.rect ?? [0, 0, 10, 10] })) }));
