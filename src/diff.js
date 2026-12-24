@@ -123,32 +123,32 @@ const level = (a, b) => shared(a, b, 1) >= Math.min(a[3], b[3]) / 2;
 /** Two words are in the same place when their texts share half of the smaller one, or enough for the word. */
 const meet = (a, b) => !a.rect || !b.rect || (level(a.rect, b.rect) && shared(a.rect, b.rect, 0) >= Math.min(a.rect[2] / 2, b.rect[2] / 2, a.wide, b.wide));
 
-/** Texts or words by their places: line by line, and in a line from left to right. */
-function reading(list) {
+/** Texts or words by their places: line by line, and in a line from left to right, or `back`. */
+function reading(list, back) {
   if (list.some((w) => !w.rect)) return list;
   const middle = (w) => w.rect[1] + w.rect[3] / 2, out = [];
   for (const w of [...list].sort((a, b) => middle(a) - middle(b))) {
     const line = out.at(-1);
     line && middle(w) < line[0].rect[1] + line[0].rect[3] ? line.push(w) : out.push([w]);
   }
-  return out.flatMap((line) => line.sort((a, b) => a.rect[0] - b.rect[0] || a.of - b.of || a.at - b.at));
+  return out.flatMap((line) => line.sort((a, b) => (back ? b.rect[0] - a.rect[0] : a.rect[0] - b.rect[0]) || a.of - b.of || a.at - b.at));
 }
 const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
 /**
  * The orders in which a person may read a list that is in the order of the page. The box of a text
  * that goes on in the next line says little about where it begins, so the page's own order counts
- * too, unless a place speaks against it, or the line runs from right to left.
+ * too, unless a place speaks against it. `back` is for a page with Arabic or Hebrew on it.
  */
-function orders(list) {
+function orders(list, back) {
   const over = ({ rect: t }, { rect: o }) => t && o && (t[1] + t[3] <= o[1] + 1 || (level(t, o) && t[0] + t[2] <= o[0] + 1));
-  return [reading(list), ...(list.some((t) => RIGHT_TO_LEFT.test(t.text ?? t.word)) || !list.some((t, i) => i && over(t, list[i - 1])) ? [list] : [])];
+  return [reading(list), ...(back ? [reading(list, true)] : []), ...(back || !list.some((t, i) => i && over(t, list[i - 1])) ? [list] : [])];
 }
 
 /** Leaves out the texts that lie over each other and read the same, however each side cuts them into pieces. */
-function unlike(a, b) {
+function unlike(a, b, back) {
   const all = [...a, ...b], mine = new Set(a), left = new Set(all.filter((t) => t.rect)), same = new Set();
-  const letters = (list) => orders(list).map((o) => o.map(written).join("").replaceAll(" ", ""));
+  const letters = (list) => orders(list, back).map((o) => o.map(written).join("").replaceAll(" ", ""));
   for (const first of left) {
     const group = new Set([first]);
     for (const t of group) {
@@ -162,11 +162,11 @@ function unlike(a, b) {
 }
 
 /** Texts whose words are all there, but that the other side shows in another order: 3 of 5 and 5 of 3. */
-function turned(pairs, mine, other) {
+function turned(pairs, mine, other, back) {
   const by = new Map(), out = [], said = (list) => list.map((w) => w.word).join(" "), inOrder = (list) => list.sort((a, b) => a.of - b.of || a.at - b.at);
   for (const p of pairs) by.set(p[mine].of, [...(by.get(p[mine].of) ?? []), p]);
   for (const own of by.values()) {
-    const here = said(inOrder(own.map((p) => p[mine]))), theirs = orders(inOrder(own.map((p) => p[other]))).map(said);
+    const here = said(inOrder(own.map((p) => p[mine]))), theirs = orders(inOrder(own.map((p) => p[other])), back).map(said);
     if (!theirs.includes(here)) out.push([here, theirs[0]]);
   }
   return out;
@@ -178,7 +178,7 @@ function turned(pairs, mine, other) {
  * not matter: 24, : and 59 next to each other are 24:59.
  */
 export function compareText(a, b) {
-  const [left, right] = unlike(a, b).map(words), taken = new Map();
+  const back = [...a, ...b].some((t) => RIGHT_TO_LEFT.test(t.text)), [left, right] = unlike(a, b, back).map(words), taken = new Map();
   const free = (l) => right.some((r, j) => !taken.has(j) && r.word === l.word && meet(l, r) && taken.set(j, l));
   // Only when every such word is taken does one of them have to move. Else two that are alike change places.
   const take = (l, seen) => free(l) || right.some((r, j) => !seen.has(j) && r.word === l.word && meet(l, r) && (seen.add(j), !taken.has(j) || take(taken.get(j), seen)) && taken.set(j, l));
@@ -195,7 +195,7 @@ export function compareText(a, b) {
   extra = joined(extra, missing, (r, l) => ({ l, r }));
   missing = joined(missing, extra, (l, r) => ({ l, r }));
   const moved = new Map();
-  for (const [here, there] of turned(pairs, "l", "r")) moved.set(here, there);
-  for (const [there, here] of turned(pairs, "r", "l")) if (![...moved].some(([h, t]) => h.includes(here) || t.includes(there))) moved.set(here, there);
+  for (const [here, there] of turned(pairs, "l", "r", back)) moved.set(here, there);
+  for (const [there, here] of turned(pairs, "r", "l", back)) if (![...moved].some(([h, t]) => h.includes(here) || t.includes(there))) moved.set(here, there);
   return { missing: [...missing.map((w) => w.word), ...moved.keys()], extra: [...extra.map((w) => w.word), ...moved.values()] };
 }
