@@ -5,6 +5,7 @@
 <p align="center">Take an app out of Electron. See exactly what changed.</p>
 <p align="center">
   <a href="https://github.com/fatihuzuntas/unhusk/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/fatihuzuntas/unhusk/ci.yml?style=flat&label=ci&colorA=2b0f2e&colorB=5d9600"></a>
+  <a href="https://www.npmjs.com/package/unhusk"><img alt="npm" src="https://img.shields.io/npm/v/unhusk?style=flat&colorA=2b0f2e&colorB=5d9600"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-5d9600?style=flat&colorA=2b0f2e"></a>
 </p>
 
@@ -35,8 +36,6 @@ Sizes are the unpackaged app with its Electron 45.8.2 against the stripped relea
 ## Start
 
 You need Node 22.13 or later, and the app needs Electron 30 or later. unhusk starts the `main` file from the app's `package.json` itself, so if the app has a build step, run that first. While it is recorded, `NODE_ENV` is `production` but `app.isPackaged` is false, as under `electron .`: if the app then loads its page from a development server, keep that server running.
-
-unhusk is not on npm yet. Until it is, write `npx github:fatihuzuntas/unhusk` where this page says `npx unhusk`.
 
 ```sh
 npx unhusk scan path/to/app        # which Electron APIs it uses, and what Rune has for each
