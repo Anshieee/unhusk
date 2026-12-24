@@ -4,7 +4,7 @@ import { loadPlan, slug } from "./plan.js";
 import { findElectron, runApp } from "./record.js";
 import { Problem, bold, writeJson } from "./util.js";
 
-const name = (e) => (e.id || e.label || e.tag).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || e.tag;
+const name = (e) => [...slug([e.id, e.label, e.tag].find((s) => /[\p{L}\p{N}]/u.test(s)))].slice(0, 32).join("");
 
 /** Opens the app once, hidden, and writes down what can be clicked. */
 export async function init(dir, app, force, log) {

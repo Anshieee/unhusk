@@ -34,7 +34,8 @@ export function parseStep(raw) {
   throw new Problem(`cannot read step "${raw}". Steps are: click NAME, double-click NAME, hover NAME, type TEXT, press KEY, wait 5s`);
 }
 
-export const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "flow";
+/** A name for a folder, in any script. */
+export const slug = (s) => s.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "flow";
 
 const FIELDS = { app: "string", page: "string", electron: "string", window: "object", clock: "string", timezone: "string", locale: "string", dark: "boolean", port: "object", measure: "object", targets: "object", flows: "object", limits: "object" };
 const INSIDE = { window: { width: "number", height: "number", scale: "number", match: "string" }, port: { check: "string", release: "string", args: "object" }, measure: { electron: "string", port: "object" }, limits: { pixels: "number", block: "number", line: "number", spot: "number" } };
@@ -69,7 +70,10 @@ export function loadPlan(file) {
     return { name, slug: slug(name), steps: parsed };
   });
   if (!flows.length) throw new Problem(`${file} has no "flows"`);
-  if (new Set(flows.map((f) => f.slug)).size !== flows.length) throw new Problem("two flows have the same name once spaces and signs are removed");
+  flows.forEach((f, i) => {
+    const twin = flows.slice(0, i).find((g) => g.slug === f.slug);
+    if (twin) throw new Problem(`the flows "${twin.name}" and "${f.name}" would both be kept in the folder "${f.slug}". Rename one`);
+  });
   const w = p.window ?? {};
   const limits = { ...LIMITS, ...p.limits };
   for (const [k, v] of Object.entries(limits)) if (!(v >= 0 && (LENGTHS.includes(k) || v <= 100))) throw new Problem(`limit "${k}" must be ${LENGTHS.includes(k) ? "0 or more points" : "between 0 and 100"}, got ${v}`);

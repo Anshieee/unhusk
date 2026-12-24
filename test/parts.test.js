@@ -34,6 +34,7 @@ test("steps", () => {
   for (const bad of ["clik start", "click", "wait 5", "wait soon", "press", 4]) assert.throws(() => parseStep(bad), /step/);
   for (const bad of ["press Ctrl+S", "press F5"]) assert.throws(() => parseStep(bad), /not supported yet/);
   assert.equal(slug("Resume at 24:05!"), "resume-at-24-05");
+  assert.deepEqual(["Ürün ekle", "データを 追加", "!?"].map(slug), ["ürün-ekle", "データを-追加", "flow"]);
 });
 
 test("a plan with a mistake says which", () => {
@@ -44,7 +45,7 @@ test("a plan with a mistake says which", () => {
   assert.throws(() => load({ flows: { a: [] } }), /needs "app"/);
   assert.throws(() => load({ app: "." }), /no "flows"/);
   assert.throws(() => load({ app: ".", flows: { a: ["click x"] } }), /"x", which is not in "targets"/);
-  assert.throws(() => load({ app: ".", flows: { "a b": [], "a-b": [] } }), /same name/);
+  assert.throws(() => load({ app: ".", flows: { "a b": [], "a-b": [] } }), /"a b" and "a-b" would both be kept in the folder "a-b"/);
   const ok = { app: ".", flows: { a: [] } };
   assert.throws(() => load({ ...ok, limit: {} }), /"limit", which unhusk does not know/);
   assert.throws(() => load({ ...ok, limits: { pixels: "1" } }), /must be a number/);
