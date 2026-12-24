@@ -245,7 +245,7 @@ async function recordInto(folder, plan, log) {
   const now = sources(plan), changed = before.filter((l) => CODE.test(l) && !now.includes(l)).map((l) => l.slice(0, l.lastIndexOf(" ")));
   if (changed.length) throw new Problem(`the app changed while it was recorded: ${changed.slice(0, 3).join(", ")}. Run: unhusk record`);
   fs.rmSync(path.join(folder, "pid"));
-  const unreached = Object.keys(ran).filter((k) => !ran[k]).sort();
+  const unreached = Object.keys(ran).filter((k) => !ran[k]).sort(new Intl.Collator("en", { numeric: true }).compare);
   writeJson(path.join(folder, "lock.json"), { version: 1, plan: sha256(planKey(plan)), app: whole(now), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached, minified: [...minified].sort(), elsewhere: [...elsewhere].sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
   if (unreached.length) log(`${dim("No flow ran these functions of the app:")}\n${unreached.slice(0, 12).map((k) => `  ${k}`).join("\n")}${unreached.length > 12 ? `\n  and ${unreached.length - 12} more` : ""}`);
   if (minified.size) log(dim(`Not looked into, because they are minified: ${[...minified].sort().join(", ")}`));
