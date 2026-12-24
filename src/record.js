@@ -92,7 +92,7 @@ export async function record(plan, log) {
 
 async function recordInto(folder, plan, log) {
   let versions;
-  const hosts = new Set(), ran = {}, errors = [], empty = [];
+  const hosts = new Set(), ran = {}, errors = [], empty = [], late = [];
   await pool(plan.flows, 3, async (flow) => {
     const dir = path.join(folder, flow.slug);
     fs.mkdirSync(dir, { recursive: true });
@@ -105,6 +105,7 @@ async function recordInto(folder, plan, log) {
       const bad = looks.flatMap((l, i) => l.errors.map((e) => `${flow.slug}/${i}: ${e.split("\n")[0]}`));
       errors.push(...bad);
       if (!looks[0].text.length && looks[0].elements.length < 2) empty.push(flow.name);
+      looks.forEach((l, i) => l.late && late.push(`${flow.slug}/${i}`));
       for (const [k, v] of Object.entries(done.reach)) ran[k] = ran[k] || v;
     } catch (e) {
       throw e instanceof Problem ? new Problem(`flow "${flow.name}": ${e.message}`) : e;
@@ -117,6 +118,7 @@ async function recordInto(folder, plan, log) {
   const idle = Object.keys(ran).filter((k) => !ran[k]).sort();
   if (idle.length) log(`${dim("No flow ran these functions of the app:")}\n${idle.slice(0, 12).map((k) => `  ${k}`).join("\n")}${idle.length > 12 ? `\n  and ${idle.length - 12} more` : ""}`);
   if (empty.length) log(yellow(`The first screen of "${empty.join('", "')}" is empty. Look at its picture before you trust this recording.`));
+  if (late.length) log(yellow(`The app was still loading something or waiting for an answer after 3 seconds, so these pictures were taken without it: ${late.sort().join(", ")}`));
   if (errors.length) log(yellow(`The app itself threw errors while it was recorded:\n${[...new Set(errors)].slice(0, 8).map((e) => `  ${e}`).join("\n")}`));
   if (hosts.size) log(`${dim("The app went online while recording:")} ${[...hosts].sort().join(", ")}`);
 }

@@ -7,14 +7,16 @@
   .quiet { position: absolute; width: 1px; height: 1px; overflow: hidden }
   [popover] { inset: auto 0 0 auto }
 </style>
-<input id="field"><p id="keys">none</p><p id="answer">Waiting</p><p id="motion"></p>
-<button id="ask">Ask</button> <button id="reach">Reach</button> <button id="throw">Throw</button>
+<p id="keys">none</p><p id="answer">Waiting</p><p id="motion"></p><p id="told"></p>
+<input id="field" size="8"> <button id="ask">Ask</button> <button id="reach">Reach</button> <button id="throw">Throw</button>
+<button id="save">Save</button> <button id="time">Time</button> <button id="never">Never</button> <a id="next" href="next.html">Next</a> <button id="soon">Soon</button>
+<iframe src="frame.html" hidden></iframe><input type="file" hidden><a id="mail" href="mailto:someone@example.invalid"></a><a id="file" download="notes.txt" href="data:,x"></a>
 <div style="display: contents">Without a box</div>
 <div style="visibility: hidden">Hidden<span style="visibility: visible"> but not this</span></div>
 <div lang="tr" style="text-transform: uppercase">izin</div>
 <div style="opacity: 0">Clear</div>
 <x-card><span>Slotted</span></x-card>
-<select><option>Ankara</option><option selected>Izmir</option></select> <input type="submit">
+<select id="city"><option>Ankara</option><option selected>Izmir</option></select> <input type="submit">
 <input type="date" value="2024-03-05"> <input type="time" value="14:30">
 <input type="month" value="2024-03"> <input type="datetime-local" value="2024-03-05T14:30">
 <div class="tag" data-more=" of two">row</div>
@@ -25,9 +27,34 @@
   $("field").addEventListener("keydown", (e) => { keys.push(e.code); $("keys").textContent = keys.join(" "); });
   $("tip").showPopover();
   $("motion").textContent = matchMedia("(prefers-reduced-motion: reduce)").matches ? "Still" : "Moving";
-  $("ask").onclick = async () => ($("answer").textContent = await api.slow());
-  $("reach").onclick = () => api.reach();
-  $("throw").onclick = () => { throw new Error("broken on purpose"); };
+  const say = (text) => ($("answer").textContent = text), time = () => new Date().toISOString().slice(11, 23);
+  api.hear((text) => ($("told").textContent += `${text}. `));
+  $("ask").onclick = async () => say(await api.ask("slow"));
+  $("never").onclick = () => api.ask("never");
+  $("save").onclick = async () => {
+    await api.ask("save");
+    say(`Saved at ${time()}`);
+    setTimeout(() => say(`${$("answer").textContent}, closed at ${time()}`), 400);
+  };
+  let framed = 0;
+  addEventListener("message", () => framed++);
+  $("time").onclick = () => say(`Page ${time()}, preload ${api.time()}, frame ${framed}, ${new Intl.DateTimeFormat("en", { timeStyle: "medium" }).format()}`);
+  $("soon").onclick = () => setTimeout(() => (location.href = "next.html"), 2000);
+  $("reach").onclick = async () => {
+    api.tell("reach");
+    api.reach();
+    await navigator.clipboard.writeText("copied by the page");
+    say(await navigator.clipboard.readText());
+    getSelection().selectAllChildren($("motion"));
+    document.execCommand("copy");
+    document.querySelector("[type=file]").click();
+    $("mail").click();
+    $("file").click();
+    window.open("next.html");
+    speechSynthesis.speak(new SpeechSynthesisUtterance("aloud"));
+  };
+  $("told").onclick = () => say("Nobody clicks here");
+  $("throw").onclick = () => { api.tell("reject"); throw new Error("broken on purpose"); };
   customElements.define("x-card", class extends HTMLElement {
     connectedCallback() {
       this.attachShadow({ mode: "open" }).innerHTML = '<button class="inside">In the shadow</button> <slot></slot>';

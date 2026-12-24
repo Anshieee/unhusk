@@ -5,12 +5,14 @@ import { EventEmitter } from "node:events";
 import * as esm from "./esm.js";
 
 const electron = createRequire(import.meta.url)("electron");
-const { app, autoUpdater, clipboard, dialog, shell } = electron;
+const { app, autoUpdater, dialog, Menu } = electron;
 
 const effects = [];
-export const note = (kind, detail = {}) => effects.push({ kind, ...detail });
+export const note = (kind, detail = {}) => void effects.push({ kind, ...detail });
 /** What was noted since the last time. */
 export const noted = () => effects.splice(0);
+/** A link that a page goes to. Many apps open it themselves when they hear of it, which counts once. */
+export const noteLink = (url) => queueMicrotask(() => effects.at(-1)?.url === url || note("open-url", { url }));
 
 /** Tray icons that no one sees. A menu bar app opens its window when its icon is clicked. */
 export const trays = new Set();
@@ -58,8 +60,37 @@ function standIn(quit) {
   } else Module.register?.("./esm.js", { parentURL: import.meta.url, data: names });
 }
 
+/** Links, files and the clipboard. Its text also goes into every preload, so it uses only what it is given. */
+export function holdShell({ clipboard, nativeImage, shell }, note) {
+  if (shell)
+    Object.assign(shell, {
+      openExternal: async (url) => note("open-url", { url: String(url) }),
+      openPath: async (p) => (note("open-path", { path: String(p) }), ""),
+      showItemInFolder: (p) => note("show-in-folder", { path: String(p) }),
+      trashItem: async (p) => note("trash", { path: String(p) }),
+      beep: () => note("beep"),
+    });
+  if (!clipboard) return;
+  // The app gets a clipboard of its own. The person's is neither read nor written.
+  const kept = new Map(), none = { Bookmark: { title: "", url: "" }, Image: nativeImage.createEmpty() };
+  for (const [k, what] of Object.entries({ Text: "text", HTML: "html", RTF: "rtf", Bookmark: "bookmark", FindText: "find text", Image: "image" })) {
+    clipboard[`write${k}`] = (v) => (kept.set(k, v), note("copy", { message: k === "Image" ? "an image" : `${what}: ${String(v).slice(0, 200)}` }));
+    clipboard[`read${k}`] = () => kept.get(k) ?? none[k] ?? "";
+  }
+  Object.assign(clipboard, {
+    write: (d) => (kept.set("Text", d.text).set("HTML", d.html), note("copy", { message: `text: ${String(d.text ?? "").slice(0, 200)}` })),
+    writeBuffer: (format) => note("copy", { message: format }),
+    clear: () => kept.clear(),
+    read: () => "",
+    readBuffer: () => Buffer.alloc(0),
+    availableFormats: () => (kept.get("Text") ? ["text/plain"] : []),
+    has: () => false,
+  });
+}
+
 export function hold(quit) {
   standIn(quit);
+  holdShell(electron, note);
   // A second lock on macOS: an app that may not be activated cannot come to the front.
   app.dock?.hide();
   app.setActivationPolicy?.("prohibited");
@@ -72,23 +103,12 @@ export function hold(quit) {
     if (process.platform === "linux") win.hide = win.minimize = () => {};
     else win.hide();
     win.isVisible = () => true;
+    // The empty page that the recorder loads first is ready too, but the app's is not (see page.js).
+    const { emit } = win;
+    win.emit = function (name, ...a) {
+      return name === "ready-to-show" && /^(about:blank)?$/.test(win.webContents.getURL()) ? false : emit.call(this, name, ...a);
+    };
   });
-
-  shell.openExternal = async (url) => note("open-url", { url: String(url) });
-  shell.openPath = async (p) => (note("open-path", { path: String(p) }), "");
-  shell.showItemInFolder = (p) => note("show-in-folder", { path: String(p) });
-  shell.beep = () => note("beep");
-  shell.trashItem = async (p) => note("trash", { path: String(p) });
-
-  const copied = {};
-  for (const [k, what] of Object.entries({ Text: "text", HTML: "html", RTF: "rtf", Bookmark: "bookmark", FindText: "find text", Image: "image" })) {
-    if (!clipboard[`write${k}`]) continue;
-    clipboard[`write${k}`] = (v) => ((copied[k] = v), note("copy", { message: k === "Image" ? "an image" : `${what}: ${String(v).slice(0, 200)}` }));
-    const read = clipboard[`read${k}`]?.bind(clipboard);
-    if (read) clipboard[`read${k}`] = (...a) => copied[k] ?? (k === "Image" ? read(...a) : "");
-  }
-  clipboard.write = (d) => (Object.assign(copied, { Text: d.text, HTML: d.html }), note("copy", { message: `text: ${String(d.text ?? "").slice(0, 200)}` }));
-  clipboard.clear = () => Object.keys(copied).forEach((k) => delete copied[k]);
 
   const opts = (a) => a.find((x) => x && !(x instanceof electron.BrowserWindow)) ?? {};
   dialog.showMessageBox = async (...a) => (note("message-box", { message: opts(a).message ?? "" }), { response: 0, checkboxChecked: false });
@@ -106,8 +126,14 @@ export function hold(quit) {
   autoUpdater.setFeedURL = () => {};
   for (const m of ["quit", "exit"]) app[m] = () => note("quit");
   app.relaunch = () => note("relaunch");
+  app.showAboutPanel = () => note("about-panel");
+  app.showEmojiPanel = () => {};
+  app.moveToApplicationsFolder = () => false;
+  Menu.prototype.popup = function () {
+    note("menu", { message: this.items.map((i) => i.label).filter(Boolean).join(", ") });
+  };
   app.setLoginItemSettings = () => {};
   app.setAsDefaultProtocolClient = () => true;
   app.requestSingleInstanceLock = () => true;
-  electron.globalShortcut.register = () => true;
+  for (const m of ["register", "registerAll"]) electron.globalShortcut[m] = () => true;
 }

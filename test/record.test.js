@@ -5,7 +5,9 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { comparePixels } from "../src/diff.js";
 import { loadPlan } from "../src/plan.js";
+import { decode } from "../src/png.js";
 import { record } from "../src/record.js";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
@@ -23,12 +25,16 @@ async function recorded(name, plan) {
 }
 
 before(async () => {
-  await recorded("tray", { window: { width: 200, height: 100 }, flows: { start: ["wait 1s"] } });
+  const tray = recorded("tray", { window: { width: 200, height: 100 }, flows: { start: ["wait 1s"] } });
   await recorded("app", {
     window: { width: 300, height: 480 },
-    targets: { field: "#field", ask: "#ask", reach: "#reach", throw: "#throw", inside: ".inside" },
-    flows: { keys: ["click field", "type aB1", "press Escape"], shadow: ["click inside"], "slow answer": ["click ask"], reach: ["click reach"], throws: ["click throw"], long: ["wait 1h"] },
+    targets: { inside: ".inside", ...Object.fromEntries(["field", "ask", "reach", "throw", "save", "time", "never", "next", "soon"].map((id) => [id, `#${id}`])) },
+    flows: {
+      keys: ["click field", "type aB1", "press Escape"], "same keys": ["click field", "type aB1", "press Escape"], shadow: ["click inside"], "slow answer": ["click ask"],
+      reach: ["click reach"], throws: ["click throw"], long: ["wait 1h"], save: ["wait 1s", "click save"], time: ["wait 5s", "click time"], next: ["wait 10s", "click next", "wait 3s"], soon: ["click soon", "wait 5s"], never: ["click never"],
+    },
   });
+  await tray;
   lock = JSON.parse(fs.readFileSync(path.join(dir, "recording/lock.json"), "utf8"));
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -71,9 +77,32 @@ test("a slow answer from the main process is waited for", () => assert.ok(words(
 
 test("animations are asked to be still, as in the port", () => assert.ok(words(seen("keys")[0]).includes("Still")));
 
+test("the first page hears once that it is there, and is the first", () => assert.ok(/^(Told once. Ready.|Ready. Told once.)$/.test(words(seen("keys")[0])[3]), words(seen("keys")[0]).join("|")));
+
+test("time waits for an answer, however long it really takes", () => assert.ok(words(seen("save")[2]).includes("Saved at 12:00:01.000, closed at 12:00:01.400"), words(seen("save")[2]).join("|")));
+
+test("page, preload and frames share one clock", () => assert.ok(words(seen("time")[2]).includes("Page 12:00:05.000, preload 12:00:05 5, frame 5, 12:00:05 PM"), words(seen("time")[2]).join("|")));
+
+test("the next page goes on where the one before it was left", () => {
+  assert.deepEqual(words(seen("next")[2]), ["Opened at 12:00:10", "0 ticks"]);
+  assert.deepEqual(words(seen("next")[3]), ["Opened at 12:00:10", "3 ticks, 12:00:13"]);
+  // It opens by itself in the middle of a wait.
+  assert.deepEqual(words(seen("soon")[2]), ["Opened at 12:00:02", "3 ticks, 12:00:05"]);
+});
+
+test("the same steps give the same recording", () => {
+  assert.deepEqual(seen("keys"), seen("same-keys"));
+  const picture = (flow, i) => decode(fs.readFileSync(path.join(dir, "recording", flow, `${i}.png`)));
+  for (const i of [0, 1, 2, 3]) assert.equal(comparePixels(picture("keys", i), picture("same-keys", i), 2).pixels, 0);
+});
+
+test("what is never answered is left behind, and said so", () => assert.ok(seen("never")[1].late));
+
 test("the recording touches nothing outside itself", () => {
-  const kinds = seen("reach")[1].effects.map((e) => e.kind).sort();
-  assert.deepEqual(kinds, ["copy", "relaunch", "trash"]);
+  const { effects } = seen("reach")[1];
+  assert.deepEqual(effects.map((e) => e.kind).sort(), ["copy", "copy", "copy", "download", "menu", "open-dialog", "open-url", "open-url", "open-window", "relaunch", "speech", "trash"]);
+  assert.deepEqual(effects.filter((e) => e.kind === "copy").map((e) => e.message).sort(), ["text: Still", "text: copied by the app", "text: copied by the page"]);
+  assert.ok(words(seen("reach")[1]).includes("copied by the page"));
   assert.ok(fs.existsSync(path.join(dir, "app/main.js")));
   assert.ok(!fs.existsSync(path.join(os.homedir(), "unhusk-recorder-exam.txt")));
 });
@@ -91,4 +120,6 @@ test("a recording that fails leaves the old one alone", async () => {
   fs.writeFileSync(file, before);
 });
 
-test("errors of the app itself are kept", () => assert.ok(lock.errors.some((e) => /broken on purpose/.test(e)), JSON.stringify(lock.errors)));
+test("errors of the app itself are kept", () => {
+  assert.ok(lock.errors.some((e) => /broken on purpose/.test(e)), JSON.stringify(lock.errors));
+});

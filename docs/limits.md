@@ -29,7 +29,8 @@ A green check means: on the screens you recorded, the port shows the same words 
 - A menu bar app whose window comes from a click on the tray icon works if the window opens on `click`. Otherwise point `page` at the window's HTML file, and note that the main process does not run then.
 - Drag and drop, right clicks, scrolling, key combinations and file dialogs have no step yet.
 - The recording is not a sandbox. An app that deletes files or calls a server does so while it is recorded.
-- `<webview>`, WebGL and video are not on the fake clock.
+- The main process, web workers, `<webview>`, WebGL, video and frames from another site keep the real clock. An app that counts time in its main process does not get further during a `wait`.
+- What a timer asks of the main process during a `wait` is answered when the wait is over.
 - Native modules must match the Electron version you record with.
 
 **It has been tried on two apps**, on one Mac. On Linux, recording and the tests have run in a container, but no Rune port was checked there. Windows has not been tried. The apps are [Pomolectron](../examples/pomolectron), written by someone else, and [Notes](../examples/notes), written for this repository. Expect rough edges with yours, and [say so](https://github.com/fatihuzuntas/unhusk/issues).
