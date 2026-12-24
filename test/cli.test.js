@@ -18,9 +18,10 @@ function folder(name, files) {
   }
   return dir;
 }
-/** Runs unhusk where no Electron is installed. */
+/** Runs unhusk where no Electron is installed. After the arguments may come options for the process. */
 const unhusk = (...args) => {
-  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, "../bin/unhusk.js"), ...args], { cwd: root, encoding: "utf8" });
+  const options = typeof args.at(-1) === "object" ? args.pop() : {};
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, "../bin/unhusk.js"), ...args], { cwd: root, encoding: "utf8", ...options });
   return { code: r.status, said: r.stdout + r.stderr };
 };
 const plan = { app: "app", electron: process.execPath, flows: { a: [] } };
@@ -44,12 +45,26 @@ test("record leaves files alone that it did not write", () => {
   assert.equal(fs.readFileSync(path.join(dir, "recording.new/song.txt"), "utf8"), "la");
 });
 
+test("record leaves alone what was put into a recording, and what another program locked", () => {
+  const lock = { version: 1, files: { "a/0.png": "", "a/seen.json": "" } }, files = { "app/package.json": {}, "app/index.js": "", "unhusk.json": plan, "recording/a/0.png": "", "recording/a/seen.json": "" };
+  for (const [name, more, theirs] of [["note", { "recording/lock.json": lock, "recording/my-notes.md": "x" }, "my-notes.md"], ["other-lock", { "recording/lock.json": {} }, "a, lock.json"]]) {
+    const dir = folder(name, { ...files, ...more }), { code, said } = unhusk("record", "-C", dir);
+    assert.equal(code, 2);
+    assert.ok(said.includes(`would remove them: ${theirs}.`), said);
+    for (const f of Object.keys({ ...files, ...more })) assert.ok(fs.existsSync(path.join(dir, f)), f);
+  }
+  // Without such a file it is a recording like any other, and is only kept because this one fails.
+  assert.match(unhusk("record", "-C", folder("own", { ...files, "recording/lock.json": lock })).said, /flow "a": the app stopped/);
+});
+
 test("what is missing is named before anything starts", () => {
   const app = { "app/package.json": { main: "dist/main.js" } };
   const said = (name, more) => unhusk("record", "-C", folder(name, { ...app, "unhusk.json": { ...plan, ...more } })).said;
   assert.match(said("typo", { app: "aap" }), /there is no app at .*aap: it has no package\.json/);
   assert.match(said("not-built", {}), /app.dist.main\.js is not there\. If the app has a build step, run that first/);
   assert.match(said("no-page", { page: "dist/index.html" }), /there is no .*dist.index\.html, which is "page"/);
+  const lock = folder("other-lock-check", { ...app, "unhusk.json": { ...plan, port: { check: "app/package.json" } }, "recording/lock.json": { locked: true } });
+  assert.match(unhusk("check", "-C", lock).said, /there is no recording yet/);
 });
 
 test("an app is recorded once at a time, and what an interrupted recording left is replaced", () => {
@@ -82,8 +97,8 @@ test("a mistake is told without a stack, and one of unhusk itself with it", () =
   assert.equal(broken.code, 2);
   assert.match(broken.said, /package\.json is not valid JSON/);
   assert.doesNotMatch(broken.said, /\n\s+at /);
-  const dir = folder("odd", { "app/package.json": {}, "app/index.js": "", "unhusk.json": { ...plan, port: { check: "port" } }, "recording/lock.json": "null" });
-  const own = unhusk("check", "-C", dir);
+  // Something that unhusk counts on is missing.
+  const own = unhusk("check", "-C", folder("odd", { "unhusk.json": plan }), { env: { ...process.env, NODE_OPTIONS: "--import=data:text/javascript,Object.entries=null" } });
   assert.equal(own.code, 2);
-  assert.match(own.said, /a mistake in unhusk itself[^]*\n\s+at /);
+  assert.match(own.said, /a mistake in unhusk itself[^]*Object\.entries[^]*\n\s+at /);
 });

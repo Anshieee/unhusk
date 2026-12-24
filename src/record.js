@@ -140,10 +140,16 @@ export const version = (plan) => whole(sources(plan));
 const listed = (dir) => [...walk(dir, () => false)].map((f) => path.relative(dir, f).split(path.sep).join("/")).filter((f) => f !== "lock.json" && !LITTER.test(path.posix.basename(f)));
 const hashes = (dir) => Object.fromEntries(listed(dir).map((f) => [f, sha256(fs.readFileSync(path.join(dir, f)))]));
 
-/** Refuses to replace a folder that holds something else than what unhusk marks with this file. */
-function ours(folder, mark) {
-  if (fs.existsSync(folder) && fs.readdirSync(folder).some((f) => !LITTER.test(f)) && !fs.existsSync(path.join(folder, mark)))
-    throw new Problem(`${folder} holds files that are not a recording, and recording would remove them. Move them away first`);
+/** Refuses to remove files that recording did not write. */
+function spare(folder) {
+  if (!fs.existsSync(folder)) return;
+  let known;
+  try {
+    known = JSON.parse(fs.readFileSync(path.join(folder, "lock.json"), "utf8")).files;
+  } catch {}
+  const all = fs.statSync(folder).isDirectory() ? fs.readdirSync(folder).filter((f) => !LITTER.test(f)) : ["it is a file"];
+  const theirs = known ? listed(folder).filter((f) => !Object.hasOwn(known, f)) : all;
+  if (theirs.length) throw new Problem(`${folder} holds files that are not a recording, and recording would remove them: ${theirs.slice(0, 3).join(", ")}. Move them away first`);
 }
 const running = (pid) => {
   try {
@@ -174,13 +180,13 @@ export async function record(plan, log) {
   ready(plan);
   findElectron(plan);
   const fresh = `${plan.recording}.new`, owner = path.join(fresh, "pid");
-  ours(plan.recording, "lock.json");
-  ours(fresh, "pid");
-  if (fs.existsSync(owner) && running(Number(fs.readFileSync(owner, "utf8")))) throw new Problem("this app is being recorded already. Wait until that is done");
+  spare(plan.recording);
+  if (!fs.existsSync(owner)) spare(fresh);
+  else if (running(Number(fs.readFileSync(owner, "utf8")))) throw new Problem("this app is being recorded already. Wait until that is done");
+  fs.rmSync(fresh, { recursive: true, force: true });
+  fs.mkdirSync(fresh);
   const drop = finallyDo(() => fs.rmSync(fresh, { recursive: true, force: true }));
   try {
-    fs.rmSync(fresh, { recursive: true, force: true });
-    fs.mkdirSync(fresh, { recursive: true });
     fs.writeFileSync(owner, String(process.pid));
     await recordInto(fresh, plan, log);
     fs.rmSync(plan.recording, { recursive: true, force: true });
@@ -204,6 +210,7 @@ async function recordInto(folder, plan, log) {
       for (const f of done.minified) minified.add(f);
       for (const o of done.elsewhere) elsewhere.add(o);
       const looks = readJson(path.join(dir, "seen.json"));
+      if (looks.length !== steps.length + 1 || looks.some((_, i) => !fs.existsSync(path.join(dir, `${i}.png`)))) throw new Problem(`not all of its pictures are in ${dir}. Is something else writing there?`);
       const bad = looks.flatMap((l, i) => l.errors.map((e) => `${flow.slug}/${i}: ${e.split("\n")[0]}`));
       errors.push(...bad);
       if (!looks[0].text.length && looks[0].elements.length < 2) empty.push(flow.name);
@@ -231,8 +238,8 @@ async function recordInto(folder, plan, log) {
 /** Refuses a recording that was edited, or that no longer belongs to this plan or app. */
 export function openRecording(plan) {
   const file = path.join(plan.recording, "lock.json");
-  if (!fs.existsSync(file)) throw new Problem("there is no recording yet. Run: unhusk record");
-  const lock = readJson(file);
+  const lock = fs.existsSync(file) ? readJson(file) : null;
+  if (!lock?.files) throw new Problem("there is no recording yet. Run: unhusk record");
   const now = hashes(plan.recording);
   const changed = [...new Set([...Object.keys(now), ...Object.keys(lock.files)])].filter((f) => now[f] !== lock.files[f]);
   if (changed.length) throw new Problem(`the recording was changed by hand: ${changed.slice(0, 5).join(", ")}. Run: unhusk record`);
