@@ -87,7 +87,7 @@ export function runApp(plan, extra, signal) {
     p.stderr.on("data", (d) => (err = (err + d).slice(-4000)));
     p.on("error", (e) => (broken = e));
     p.on("exit", kill);
-    p.on("close", (code) => {
+    p.on("close", (code, by) => {
       clearTimeout(limit);
       signal?.removeEventListener("abort", kill);
       const said = fs.existsSync(job.result) && readJson(job.result);
@@ -97,7 +97,7 @@ export function runApp(plan, extra, signal) {
       if (broken) return reject(new Problem(program === "xvfb-run" ? `Electron ${major(electron)} needs xvfb to run unseen on Linux. Install it (on Ubuntu: sudo apt install xvfb), or use Electron 43 or newer` : `could not start ${electron}: ${broken.message}`));
       // xvfb-run puts the errors of the program into its output.
       const last = err.trim() || out.trim();
-      reject(new Problem(`${advise(last) || (stuck ? `the app hung and was stopped after ${Math.round(longest / 1000)} s` : `the app stopped (code ${code}) before the recording ended`)}\n${last.split("\n").slice(-6).join("\n")}`));
+      reject(new Problem(`${advise(last) || (stuck ? `the app hung and was stopped after ${Math.round(longest / 1000)} s` : `the app stopped (${by ?? `code ${code}`}) before the recording ended`)}\n${last.split("\n").slice(-6).join("\n")}`));
     });
   });
 }
