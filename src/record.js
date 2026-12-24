@@ -6,8 +6,11 @@ import path from "node:path";
 import { planKey } from "./plan.js";
 import { Problem, bold, dim, homeAt, pool, readJson, sha256, walk, writeJson, yellow } from "./util.js";
 
-/** On Linux a hidden window is never drawn. This gives Electron a screen that exists only in memory. */
-const HEADLESS = ["--ozone-platform=headless", "--disable-gpu"];
+/**
+ * On Linux a hidden window is never drawn. This gives Electron a screen that exists only in memory.
+ * It has to be given a size: without one it is a single pixel wide, and so is every window.
+ */
+const headless = (scale) => ["--ozone-platform=headless", `--ozone-override-screen-size=${1920 * scale},${1080 * scale}`, "--disable-gpu"];
 
 export function findElectron(plan) {
   if (plan.electron) return plan.electron;
@@ -40,7 +43,7 @@ export function runApp(plan, extra) {
   const home = path.join(tmp, "home");
   fs.mkdirSync(home);
   fs.writeFileSync(path.join(tmp, "job.json"), JSON.stringify(job));
-  const flags = [`--force-device-scale-factor=${plan.window.scale}`, "--force-color-profile=srgb", "--disable-renderer-backgrounding", `--lang=${plan.locale}`, "--use-mock-keychain", "--password-store=basic", ...(process.platform === "linux" ? HEADLESS : [])];
+  const flags = [`--force-device-scale-factor=${plan.window.scale}`, "--force-color-profile=srgb", "--disable-renderer-backgrounding", `--lang=${plan.locale}`, "--use-mock-keychain", "--password-store=basic", ...(process.platform === "linux" ? headless(plan.window.scale) : [])];
   return new Promise((resolve, reject) => {
     const p = spawn(electron, [...flags, path.join(import.meta.dirname, "recorder/main.mjs")], {
       env: { ...process.env, ...homeAt(home), TZ: plan.timezone, UNHUSK_JOB: path.join(tmp, "job.json"), ELECTRON_RUN_AS_NODE: undefined, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"],
