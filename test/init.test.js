@@ -6,6 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
 import { init } from "../src/init.js";
+import { loadPlan } from "../src/plan.js";
+import { record } from "../src/record.js";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
 after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -50,4 +52,10 @@ test("a window with nothing in it may be the wrong one, and is named", async () 
   assert.match(await p.init(), /Nothing in data:text\/html,<p>Starting<\/p> can be clicked.*"match"/s);
 });
 
+test("an app that changes while it is recorded is not recorded", async () => {
+  const p = project("moving", "narrow", { app: "app", flows: { a: [], b: [] } }), at = (f) => path.join(p.dir, "app", f);
+  // What the app writes itself is no such change.
+  await record(loadPlan(p.file), () => fs.writeFileSync(at("data.json"), "{}"));
+  await assert.rejects(record(loadPlan(p.file), () => fs.appendFileSync(at("index.html"), " ")), /the app changed while it was recorded: index\.html\./);
+});
 });

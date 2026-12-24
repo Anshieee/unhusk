@@ -196,8 +196,12 @@ export async function record(plan, log) {
   }
 }
 
+/** A file that an app runs or shows. An app may write others into its own folder while it runs. */
+const CODE = /\.([cm]?js|html?|css) \w+$/;
+
 async function recordInto(folder, plan, log) {
   let versions;
+  const before = sources(plan);
   const hosts = new Set(), minified = new Set(), elsewhere = new Set(), ran = {}, errors = [], empty = [], late = [];
   await pool(plan.flows, 3, async (flow, _i, signal) => {
     const dir = path.join(folder, flow.slug);
@@ -223,9 +227,11 @@ async function recordInto(folder, plan, log) {
     writeJson(path.join(dir, "seen.json"), readJson(path.join(dir, "seen.json")));
     log(`${bold(flow.name)} ${dim(`${steps.length + 1} looks`)}`);
   });
+  const now = sources(plan), changed = before.filter((l) => CODE.test(l) && !now.includes(l)).map((l) => l.slice(0, l.lastIndexOf(" ")));
+  if (changed.length) throw new Problem(`the app changed while it was recorded: ${changed.slice(0, 3).join(", ")}. Run: unhusk record`);
   fs.rmSync(path.join(folder, "pid"));
-  writeJson(path.join(folder, "lock.json"), { version: 1, plan: sha256(planKey(plan)), app: version(plan), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached: Object.keys(ran).filter((k) => !ran[k]).sort(), minified: [...minified].sort(), elsewhere: [...elsewhere].sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
   const unreached = Object.keys(ran).filter((k) => !ran[k]).sort();
+  writeJson(path.join(folder, "lock.json"), { version: 1, plan: sha256(planKey(plan)), app: whole(now), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached, minified: [...minified].sort(), elsewhere: [...elsewhere].sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
   if (unreached.length) log(`${dim("No flow ran these functions of the app:")}\n${unreached.slice(0, 12).map((k) => `  ${k}`).join("\n")}${unreached.length > 12 ? `\n  and ${unreached.length - 12} more` : ""}`);
   if (minified.size) log(dim(`Not looked into, because they are minified: ${[...minified].sort().join(", ")}`));
   if (elsewhere.size) log(dim(`Not looked into, because they are not files of the app: the scripts from ${[...elsewhere].sort().join(", ")}`));
