@@ -260,10 +260,7 @@ test("page, preload and frames share one clock", () => {
   if (frame === 5) has(seen("time")[2], "A frame opened at 12:00:05");
 });
 
-test("what a frame does outside the window is noted", () => {
-  // Before Electron 35 unhusk is in a frame only when it is faster than the frame's own script.
-  if (parseInt(lock.versions.electron) >= 35) assert.deepEqual(seen("time")[1].effects.map((e) => e.kind), ["open-dialog"]);
-});
+test("what a frame does outside the window is noted", () => assert.deepEqual(seen("time")[1].effects.map((e) => e.kind), ["open-dialog"]));
 
 test("the next page goes on where the one before it was left", () => {
   assert.deepEqual(words(seen("next")[2]), ["Opened at 12:00:10, page 2", "0 ticks"]);

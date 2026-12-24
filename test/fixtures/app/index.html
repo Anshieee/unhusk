@@ -49,6 +49,8 @@
     say(`Saved at ${time()}`);
     setTimeout(() => say(`${$("answer").textContent}, closed at ${time()}`), 400);
   };
+  // The page says when, because a frame keeps the real clock before Electron 35.
+  setTimeout(() => frames[0].postMessage("open a file", "*"), 3000);
   let framed = 0;
   addEventListener("message", ({ data }) => (data === "tick" ? framed++ : ($("late").textContent = data)));
   $("time").onclick = () => {
