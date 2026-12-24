@@ -4,7 +4,7 @@ import path from "node:path";
 import { lastCheck } from "./check.js";
 import { rows, stamp } from "./measure.js";
 import { openRecording } from "./record.js";
-import { readJson } from "./util.js";
+import { plural, readJson } from "./util.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -17,7 +17,6 @@ export const NEVER = [
   "Other systems than the one it ran on",
 ];
 
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const WORD = { same: "Same", accepted: "Kept", different: "Different" };
 
 function verdict(looks) {

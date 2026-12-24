@@ -3,7 +3,7 @@ import { parseArgs } from "node:util";
 import { accept, check } from "./check.js";
 import { LENGTHS, loadPlan } from "./plan.js";
 import { record } from "./record.js";
-import { Problem, bold, dim, green, red, table, yellow } from "./util.js";
+import { Problem, bold, dim, green, plural, red, table, yellow } from "./util.js";
 
 const HELP = `unhusk: record an Electron app, then check and measure its Rune port.
 
@@ -64,7 +64,7 @@ export async function main(argv) {
           if (r.loosened.length) log(yellow(`Looser than usual: ${r.loosened.map((k) => `${k} ${r.limits[k]}${LENGTHS.includes(k) ? " pt" : "%"}`).join(", ")}. The report says so too.`));
           for (const l of r.looks.filter((x) => x.state === "accepted")) log(dim(`accepted ${l.id}: ${l.reason}`));
           if (r.recorded.platform !== r.platform) log(yellow(`Recorded on ${r.recorded.platform}, checked on ${r.platform}. Fonts differ between systems, so record here if text is off.`));
-          if (r.errors.length) log(yellow(`The original threw ${r.errors.length} error${r.errors.length === 1 ? "" : "s"} while it was recorded. See recording/lock.json.`));
+          if (r.errors.length) log(yellow(`The original threw ${plural(r.errors.length, "error")} while it was recorded. See recording/lock.json.`));
           if (r.effects.length) log(yellow(`Not checked in the port: ${[...new Set(r.effects.map((e) => e.kind))].join(", ")}. Try these by hand.`));
           if (r.unused.length) log(yellow(`Never used in a flow: ${r.unused.join(", ")}`));
         }

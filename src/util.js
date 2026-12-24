@@ -9,6 +9,8 @@ const on = process.stdout.isTTY && !process.env.NO_COLOR;
 const paint = (n) => (s) => (on ? `\x1b[${n}m${s}\x1b[0m` : String(s));
 export const bold = paint(1), dim = paint(2), red = paint(31), green = paint(32), yellow = paint(33);
 
+export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
 export const readJson = (file) => {
   let raw;
   try {

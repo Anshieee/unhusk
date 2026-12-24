@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { planKey } from "./plan.js";
-import { Problem, bold, dim, finallyDo, homeAt, inside, pool, readJson, sha256, walk, writeJson, yellow } from "./util.js";
+import { Problem, bold, dim, finallyDo, homeAt, inside, plural, pool, readJson, sha256, walk, writeJson, yellow } from "./util.js";
 
 /** Electron's major version, from the file that comes with it. Infinity when there is none. */
 function major(electron) {
@@ -240,7 +240,7 @@ async function recordInto(folder, plan, log) {
     }
     // Pretty-printed so that a change in the recording can be read in a diff.
     writeJson(path.join(dir, "seen.json"), readJson(path.join(dir, "seen.json")));
-    log(`${bold(flow.name)} ${dim(`${steps.length + 1} looks`)}`);
+    log(`${bold(flow.name)} ${dim(plural(steps.length + 1, "look"))}`);
   });
   const now = sources(plan), changed = before.filter((l) => CODE.test(l) && !now.includes(l)).map((l) => l.slice(0, l.lastIndexOf(" ")));
   if (changed.length) throw new Problem(`the app changed while it was recorded: ${changed.slice(0, 3).join(", ")}. Run: unhusk record`);

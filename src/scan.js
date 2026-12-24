@@ -1,7 +1,7 @@
 // Lists what an Electron app uses and what Rune has for it. Reads files, runs nothing.
 import fs from "node:fs";
 import path from "node:path";
-import { Problem, bold, dim, green, readJson, red, table, walk, yellow } from "./util.js";
+import { Problem, bold, dim, green, plural, readJson, red, table, walk, yellow } from "./util.js";
 
 const map = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "rune-map.json"), "utf8"));
 const CODE = /\.(c|m)?[jt]sx?$|\.vue$|\.svelte$|\.html?$/;
@@ -85,7 +85,7 @@ export function printScan(r) {
   return [
     `${bold(r.app)} ${r.version ?? ""}  ${dim([r.electron && `Electron ${r.electron}`, r.ui.join(" + "), `${r.files} files, ${r.lines} lines`].filter(Boolean).join(", "))}\n`,
     r.items.length ? table(r.items.map((i) => [`  ${i.name}`, LABEL[i.status][0](LABEL[i.status][1]), i.rune, dim(i.where.slice(0, 2).join(" ") + (i.where.length > 2 ? ` +${i.where.length - 2}` : ""))])) : "  No Electron API was found.",
-    ...(r.channels.length ? [`\n${r.channels.length} messages between page and main process. In a port each handler is a plain function:`, table(r.channels.slice(0, 40).map((c) => [`  ${c.name}`, c.main[0]?.how ?? dim("no handler found"), dim(c.main[0]?.at ?? ""), dim(c.page.length ? `used in ${c.page[0].at}` : "not used by name in a page")])), ...(r.channels.length > 40 ? [`  and ${r.channels.length - 40} more, see --json`] : [])] : []),
+    ...(r.channels.length ? [`\n${plural(r.channels.length, "message")} between page and main process. In a port each handler is a plain function:`, table(r.channels.slice(0, 40).map((c) => [`  ${c.name}`, c.main[0]?.how ?? dim("no handler found"), dim(c.main[0]?.at ?? ""), dim(c.page.length ? `used in ${c.page[0].at}` : "not used by name in a page")])), ...(r.channels.length > 40 ? [`  and ${r.channels.length - 40} more, see --json`] : [])] : []),
     `\n${n("exists") + n("rust")} have an answer, ${n("partial")} partial, ${n("unknown") + n("hard")} to look into, ${n("gone")} not needed.`,
     dim(`Electron's APIs by Rune's own table of ${r.rune.date}, npm packages by unhusk's. What is reached through a variable or another package is not seen.`),
   ].join("\n");
