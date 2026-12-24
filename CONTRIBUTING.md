@@ -5,7 +5,7 @@ Bug reports with an app that breaks unhusk are the most useful thing you can sen
 ```sh
 git clone https://github.com/fatihuzuntas/unhusk && cd unhusk
 npm install      # Electron, for the tests and the examples
-npm test         # under a minute, no Rust needed, no window appears
+npm test         # about a minute, no Rust needed, no window appears
 ```
 
 To work on the examples' ports you also need Rust 1.99.1:
