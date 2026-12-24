@@ -1,0 +1,90 @@
+import fs from "node:fs";
+import path from "node:path";
+import { comparePixels, compareText } from "./diff.js";
+import { LIMITS } from "./plan.js";
+import { decode, encode } from "./png.js";
+import { look } from "./port.js";
+import { openRecording } from "./record.js";
+import { Problem, pool, readJson, sha256, writeJson } from "./util.js";
+
+const listFile = (plan) => `${plan.accepted}.json`;
+export const loadAccepted = (plan) => (fs.existsSync(listFile(plan)) ? readJson(listFile(plan)) : {});
+const keep = (plan, id, side) => path.join(plan.accepted, `${id.replaceAll("/", "-")}.${side}.png`);
+
+const wrong = (px, limits) => px.pixels > limits.pixels || px.block > limits.block || px.line >= limits.line;
+
+/**
+ * An acceptance keeps both pictures it was given for. It holds only while the original and the
+ * port each still look like their picture, by the normal limits, so a new mistake is not covered.
+ */
+function holds(plan, l, original, port, carets) {
+  const ok = loadAccepted(plan)[l.id];
+  if (!ok) return null;
+  const [a, b] = ["original", "port"].map((s) => keep(plan, l.id, s));
+  if (!fs.existsSync(a) || !fs.existsSync(b)) return null;
+  const was = { missing: ok.missing ?? [], extra: ok.extra ?? [] };
+  if (JSON.stringify(was) !== JSON.stringify(l.text)) return null;
+  const close = (x, y) => !wrong(comparePixels(x, decode(fs.readFileSync(y)), plan.window.scale, carets), LIMITS);
+  return close(original, a) && close(port, b) ? ok.reason : null;
+}
+
+export async function check(plan) {
+  if (!plan.port?.check) throw new Problem('unhusk.json needs "port": { "check": "path/to/the/debug/build" }');
+  const rec = openRecording(plan);
+  // Until this check ends there is no result: a failed run must not leave an older green one.
+  for (const f of ["looks", "check.json", "report.html"]) fs.rmSync(path.join(plan.results, f), { recursive: true, force: true });
+  const jobs = rec.flows.flatMap((flow) => flow.looks.map((seen, i) => ({ flow, seen, i })));
+  const looks = await pool(jobs, 4, async ({ flow, seen, i }) => {
+    const dir = path.join(plan.results, "looks", flow.slug);
+    fs.mkdirSync(dir, { recursive: true });
+    const port = await look(plan, flow, i, dir);
+    const a = decode(fs.readFileSync(path.join(flow.dir, `${i}.png`))), b = decode(fs.readFileSync(port.png));
+    const { map, ...px } = comparePixels(a, b, plan.window.scale, port.carets);
+    if (map) fs.writeFileSync(path.join(dir, `${i}.diff.png`), encode(map));
+    const text = compareText(seen.text, port.text);
+    const failed = [];
+    if (text.missing.length || text.extra.length) failed.push("text");
+    if (px.size || wrong(px, plan.limits)) failed.push("pixels");
+    const l = { id: `${flow.slug}/${i}`, flow: flow.name, step: i ? flow.steps[i - 1].raw : "open", ...px, text, failed, effects: seen.effects, errors: seen.errors };
+    const reason = failed.length ? holds(plan, l, a, b, port.carets) : null;
+    l.state = !failed.length ? "same" : reason ? "accepted" : "different";
+    if (reason) l.reason = reason;
+    return l;
+  });
+  const used = new Set(rec.flows.flatMap((f) => f.steps.map((s) => s.target)));
+  const result = {
+    version: 1, verdict: looks.some((l) => l.state === "different") ? "different" : "same", limits: plan.limits, loosened: Object.keys(LIMITS).filter((k) => plan.limits[k] > LIMITS[k]), window: plan.window,
+    recorded: { ...rec.lock.versions, platform: rec.lock.platform }, platform: `${process.platform}-${process.arch}`, made: { recording: rec.id, port: fingerprint(plan) }, looks,
+    unused: Object.keys(plan.targets).filter((t) => !used.has(t)),
+    hosts: rec.lock.hosts, functions: rec.lock.functions, unreached: rec.lock.unreached, errors: rec.lock.errors,
+    effects: looks.flatMap((l) => l.effects.map((e) => ({ at: l.id, ...e }))),
+  };
+  writeJson(path.join(plan.results, "check.json"), result);
+  return result;
+}
+
+const fingerprint = (plan) => sha256(fs.readFileSync(plan.port.check) + JSON.stringify(plan.port.args ?? []));
+
+/** The last check, if it still describes this recording and this port. */
+export function lastCheck(plan) {
+  const file = path.join(plan.results, "check.json");
+  if (!fs.existsSync(file)) throw new Problem("nothing was checked yet, or the last check did not finish. Run: unhusk check");
+  const r = readJson(file);
+  if (r.made.recording !== openRecording(plan).id) throw new Problem("the recording changed since the last check. Run: unhusk check");
+  if (!fs.existsSync(plan.port.check) || r.made.port !== fingerprint(plan)) throw new Problem("the port changed since the last check. Run: unhusk check");
+  return r;
+}
+
+export function accept(plan, id, reason) {
+  if (!reason?.trim()) throw new Problem('say why the difference is right: unhusk accept ID --reason "..."');
+  const l = lastCheck(plan).looks.find((x) => x.id === id);
+  if (!l) throw new Problem(`there is no look "${id}"`);
+  if (!l.failed.length) throw new Problem(`"${id}" is the same on both sides, there is nothing to accept`);
+  if (l.size) throw new Problem(`"${id}" has different sizes on both sides. Make the port's window ${l.size[0].join("×")} pixels`);
+  const [slug, i] = id.split("/");
+  fs.mkdirSync(plan.accepted, { recursive: true });
+  fs.copyFileSync(path.join(plan.recording, slug, `${i}.png`), keep(plan, id, "original"));
+  fs.copyFileSync(path.join(plan.results, "looks", slug, `${i}.png`), keep(plan, id, "port"));
+  const { missing, extra } = l.text;
+  writeJson(listFile(plan), { ...loadAccepted(plan), [id]: { reason: reason.trim(), ...(missing.length && { missing }), ...(extra.length && { extra }) } });
+}
