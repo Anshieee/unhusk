@@ -165,6 +165,10 @@ test("only what is on screen counts as text", () => {
   const e = (text, rect, more) => ({ text, rect, ...more });
   const seen = visible({ viewport: [100, 100], elements: [e("in", [0, 0, 9, 9]), e("off", [200, 0, 9, 9]), e("clear", [0, 0, 9, 9], { opacity: 0 }), e("flat", [0, 0, 9, 0]), e("\uE073", [0, 0, 9, 9]), { value: "typed", rect: [0, 0, 9, 9] }] });
   assert.deepEqual(seen.map((x) => x.text), ["in", "typed"]);
+  // A list cuts its rows. One that only starts with the same name is not inside it.
+  const row = (text, y, path = `#0/list/${text}`) => ({ path, text, rect: [0, y, 50, 20] });
+  const cut = visible({ viewport: [100, 100], elements: [{ path: "#0/list", clips: true, rect: [0, 0, 50, 30] }, row("a", 0), row("b", 20), row("c", 40), row("d", 40, "#0/listed")] });
+  assert.deepEqual(cut.map((x) => x.text), ["a", "b", "d"]);
 });
 
 test("scan finds what an app uses", () => {

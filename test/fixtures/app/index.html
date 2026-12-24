@@ -1,6 +1,11 @@
 <!doctype html>
 <meta charset="utf-8">
-<style>body { font: 14px Helvetica; margin: 12px } p { margin: 4px 0 }</style>
+<style>
+  body { font: 14px Helvetica; margin: 12px } p { margin: 4px 0 }
+  .list { height: 40px; overflow: hidden } .list p { height: 20px; margin: 0 }
+  .quiet { position: absolute; width: 1px; height: 1px; overflow: hidden }
+  [popover] { inset: auto 0 0 auto }
+</style>
 <input id="field"><p id="keys">none</p><p id="answer">Waiting</p><p id="motion"></p>
 <button id="ask">Ask</button> <button id="reach">Reach</button> <button id="throw">Throw</button>
 <div style="display: contents">Without a box</div>
@@ -8,9 +13,12 @@
 <div lang="tr" style="text-transform: uppercase">izin</div>
 <div style="opacity: 0">Clear</div>
 <x-card><span>Slotted</span></x-card>
+<div class="list"><p>In sight</p><p>Also in sight</p><p>Below the edge</p><div id="tip" popover>On top</div></div>
+<span class="quiet">For screen readers</span>
 <script>
   const keys = [], $ = (id) => document.getElementById(id);
   $("field").addEventListener("keydown", (e) => { keys.push(e.code); $("keys").textContent = keys.join(" "); });
+  $("tip").showPopover();
   $("motion").textContent = matchMedia("(prefers-reduced-motion: reduce)").matches ? "Still" : "Moving";
   $("ask").onclick = async () => ($("answer").textContent = await api.slow());
   $("reach").onclick = () => api.reach();

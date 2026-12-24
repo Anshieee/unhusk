@@ -3,9 +3,17 @@
   const W = innerWidth, H = innerHeight;
   const clean = (s) => s.replace(/[\uE000-\uF8FF]/g, "").replace(/\s+/g, " ").trim();
   const box = (r) => [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 100) / 100);
-  const inside = (r) => r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 && r.x < W && r.y < H;
+  /** What is left of a box inside an area [left, top, right, bottom]. */
+  const cut = (a, l, t, r, b) => [Math.max(a[0], l), Math.max(a[1], t), Math.min(a[2], r), Math.min(a[3], b)];
+  /** Some of it can be seen. A label for screen readers is often one pixel large, and cannot. */
+  const inside = (r, area) => {
+    const [l, t, right, bottom] = cut(area, r.left, r.top, r.right, r.bottom);
+    return right - l > 1 && bottom - t > 1;
+  };
   /** An element without a box of its own, like a slot, still shows its children. */
-  const drawnAtAll = (e, c) => c.display === "contents" || e.checkVisibility({ opacityProperty: true });
+  const drawnAtAll = (e, c) => c.display === "contents" || e.checkVisibility({ opacityProperty: true, checkOpacity: true });
+  /** Open dialogs and popovers are drawn above everything, and nothing around them cuts them. */
+  const TOP = [":modal", ":popover-open"].filter((s) => CSS.supports(`selector(${s})`)).join();
   const cased = (t, e, how) => {
     const lang = e.closest("[lang]")?.lang || "en";
     if (how === "uppercase") return t.toLocaleUpperCase(lang);
@@ -23,13 +31,20 @@
   const drawn = (e) => (e.shadowRoot ? e.shadowRoot.childNodes : e.tagName === "SLOT" && e.assignedNodes().length ? e.assignedNodes() : e.childNodes);
   const text = [];
   const elements = [];
-  const walk = (e) => {
+  const all = [0, 0, W, H];
+  /**
+   * `area` is what may be seen of an element by where it is placed: in the flow, `absolute` or
+   * `fixed`. Something placed freely leaves a scrolling box that is not its container.
+   */
+  const walk = (e, area) => {
     const c = getComputedStyle(e);
     if (!drawnAtAll(e, c)) return;
     // Something hidden may hold something visible.
     const shown = c.visibility === "visible";
     const r = e.getBoundingClientRect();
-    if (shown && inside(r)) {
+    const mine = TOP && e.matches(TOP) ? all : (area[c.position] ?? area.flow);
+    const here = shown && inside(r, mine);
+    if (here) {
       const edges = ["Top", "Right", "Bottom", "Left"].map((s) => [parseFloat(c[`border${s}Width`]), c[`border${s}Color`]]);
       const bg = c.backgroundColor !== "rgba(0, 0, 0, 0)" || c.backgroundImage !== "none";
       const icon = ["::before", "::after"].some((p) => !["none", "normal", '""'].includes(getComputedStyle(e, p).content));
@@ -49,17 +64,23 @@
           opacity: c.opacity === "1" ? undefined : c.opacity, icon: icon || undefined,
         });
     }
+    // The window itself scrolls what overflows the page, so the page's own box cuts nothing.
+    const cuts = e !== document.body && c.display !== "contents" && c.display !== "inline" ? c : {};
+    const [across, down] = ["overflowX", "overflowY"].map((o) => (cuts[o] ?? "visible") !== "visible");
+    const flow = across || down ? cut(mine, across ? r.left : -Infinity, down ? r.top : -Infinity, across ? r.right : Infinity, down ? r.bottom : Infinity) : mine;
+    const holds = ["transform", "translate", "rotate", "scale", "filter", "backdropFilter", "perspective"].some((k) => (c[k] ?? "none") !== "none") || /layout|paint|strict|content/.test(c.contain) || /transform|filter|perspective/.test(c.willChange);
+    const next = { flow, absolute: holds || c.position !== "static" ? flow : area.absolute, fixed: holds ? flow : area.fixed };
     for (const n of drawn(e)) {
-      if (n.nodeType === 1) walk(n);
+      if (n.nodeType === 1) walk(n, next);
       else if (shown && n.nodeType === 3 && clean(n.textContent)) {
         const g = document.createRange();
         g.selectNodeContents(n);
         const q = g.getBoundingClientRect();
-        if (!inside(q)) continue;
+        if (!inside(q, flow)) continue;
         text.push({ text: cased(clean(n.textContent), n.parentElement ?? e, c.textTransform), rect: box(q) });
       }
     }
   };
-  walk(document.body);
+  walk(document.body, { flow: all, absolute: all, fixed: all });
   return { title: document.title, size: [W, H], text, elements };
 })();

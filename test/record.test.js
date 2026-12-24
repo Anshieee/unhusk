@@ -19,7 +19,7 @@ before(async () => {
   fs.writeFileSync(path.join(dir, "unhusk.json"), JSON.stringify({
     app: "app",
     electron: createRequire(import.meta.url)("electron"),
-    window: { width: 300, height: 320 },
+    window: { width: 300, height: 480 },
     targets: { field: "#field", ask: "#ask", reach: "#reach", throw: "#throw", inside: ".inside" },
     flows: { keys: ["click field", "type aB1", "press Escape"], shadow: ["click inside"], "slow answer": ["click ask"], reach: ["click reach"], throws: ["click throw"], long: ["wait 1h"] },
   }));
@@ -44,6 +44,12 @@ test("text is read as a person sees it", () => {
   const t = words(seen("keys")[0]);
   for (const x of ["Without a box", "but not this", "İZİN"]) assert.ok(t.includes(x), `${x} is not in ${t.join("|")}`);
   for (const x of ["Hidden", "Clear"]) assert.ok(!t.includes(x), x);
+});
+
+test("text scrolled or cut out of sight is not read", () => {
+  const t = words(seen("keys")[0]);
+  for (const x of ["In sight", "Also in sight", "On top"]) assert.ok(t.includes(x), `${x} is not in ${t.join("|")}`);
+  for (const x of ["Below the edge", "For screen readers"]) assert.ok(!t.includes(x), x);
 });
 
 test("a slow answer from the main process is waited for", () => assert.ok(words(seen("slow-answer")[1]).includes("Answered")));

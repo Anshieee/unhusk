@@ -48,4 +48,4 @@ const faults = {
 };
 faults[arg("--fault")]();
 fs.writeFileSync(snap, encode(img));
-fs.writeFileSync(arg("--tree"), JSON.stringify({ viewport: [360, 420], elements: text.map((t) => ({ text: t.text, rect: t.rect })) }));
+fs.writeFileSync(arg("--tree"), JSON.stringify({ viewport: [360, 420], elements: text.map((t) => ({ text: t.text, rect: t.rect ?? [0, 0, 10, 10] })) }));

@@ -22,7 +22,9 @@ V8's coverage shows which of the app's functions no flow ran. That list is the b
 
 ## Checking
 
-Rune's debug builds can already draw a scripted session to a file. unhusk turns each flow into such a script and asks for the picture and the element tree at the same moments. The port needs no test code, only an element key for each thing you click. The flags it uses are `--script --at --snap --tree --size --scale --theme --prefer reduce-motion --font-smoothing`, tried with Rune at commit `fe9b5cf`. From the tree it reads `viewport`, and for each element `text`, `value`, `rect`, `opacity`, `focused` and `caret`.
+Rune's debug builds can already draw a scripted session to a file. unhusk turns each flow into such a script and asks for the picture and the element tree at the same moments. The port needs no test code, only an element key for each thing you click. The flags it uses are `--script --at --snap --tree --size --scale --theme --prefer reduce-motion --font-smoothing`, tried with Rune at commit `fe9b5cf`. From the tree it reads `viewport`, and for each element `path`, `text`, `value`, `rect`, `opacity`, `layerOpacity`, `clips`, `focused` and `caret`.
+
+A text counts as visible, on both sides, when more than a pixel of it is inside the window and inside every box around it that cuts. A row that is half scrolled away counts with all its words. So does text that something else covers: unhusk does not know what lies on top.
 
 Every look starts the port again with an empty home folder. If the port draws a picture and then fails, that is an error and not a result.
 

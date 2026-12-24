@@ -26,12 +26,17 @@ export function script(steps, targets) {
   return { events, looks };
 }
 
+/** The words a person can see, by the same rules as `recorder/look.js`: partly visible counts as whole. */
 export function visible(tree) {
-  const [W, H] = tree.viewport;
-  const text = [];
+  const text = [], clips = new Map(tree.elements.filter((e) => e.clips).map((e) => [e.path, e.rect]));
+  /** Whether more than a pixel of it is left inside the window and every box around it that cuts. */
+  const seen = (e) => {
+    const around = [[0, 0, ...tree.viewport]];
+    for (let p = String(e.path ?? ""), i; (i = p.lastIndexOf("/")) > 0; ) if (clips.has((p = p.slice(0, i)))) around.push(clips.get(p));
+    return [0, 1].every((k) => Math.min(e.rect[k] + e.rect[k + 2], ...around.map((r) => r[k] + r[k + 2])) - Math.max(e.rect[k], ...around.map((r) => r[k])) > 1);
+  };
   for (const e of tree.elements) {
-    const [x, y, w, h] = e.rect;
-    if (e.opacity === 0 || e.layerOpacity === 0 || w <= 0 || h <= 0 || x + w <= 0 || y + h <= 0 || x >= W || y >= H) continue;
+    if (e.opacity === 0 || e.layerOpacity === 0 || !seen(e)) continue;
     const t = String(e.text ?? e.value ?? "").replace(/[\uE000-\uF8FF]/g, "").replace(/\s+/g, " ").trim();
     if (t) text.push({ text: t, rect: e.rect });
   }

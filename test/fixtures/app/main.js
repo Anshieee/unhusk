@@ -15,6 +15,6 @@ app.whenReady().then(() => {
     app.relaunch();
     for (const dir of [os.homedir(), app.getPath("home")]) fs.writeFileSync(path.join(dir, "unhusk-recorder-exam.txt"), "");
   });
-  const win = new BrowserWindow({ width: 300, height: 320, useContentSize: true, webPreferences: { preload: path.join(__dirname, "preload.js") } });
+  const win = new BrowserWindow({ width: 300, height: 480, useContentSize: true, webPreferences: { preload: path.join(__dirname, "preload.js") } });
   win.loadFile("index.html");
 });
