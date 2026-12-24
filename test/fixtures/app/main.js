@@ -13,7 +13,9 @@ app.whenReady().then(() => {
     return "Answered";
   });
   ipcMain.handle("save", () => later(3));
-  ipcMain.handle("never", () => new Promise(() => {}));
+  // Electron answers by itself when it has forgotten the question, which may be at any time.
+  const kept = [];
+  ipcMain.handle("never", (event) => new Promise(() => kept.push(event)));
   ipcMain.on("reach", () => {
     clipboard.writeText("copied by the app");
     shell.trashItem(path.join(__dirname, "main.js"));
