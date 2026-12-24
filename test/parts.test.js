@@ -99,6 +99,26 @@ test("words", () => {
   assert.deepEqual(compareText(t("a", "a"), t("a", "b")), { missing: ["a"], extra: ["b"] });
 });
 
+test("words have to be in the same place and order", () => {
+  const same = { missing: [], extra: [] }, t = (text, ...rect) => ({ text, rect });
+  // The rows touch, and the port's boxes are wider and taller than the letters in them.
+  const list = (a, b) => [t("Apples", 0, 0, 80, 20), t(a, 80, 0, 40, 20), t("Pears", 0, 20, 80, 20), t(b, 80, 20, 40, 20)];
+  const drawn = [t("Apples", 0, 2, 40, 17), t("3", 92, 2, 8, 17), t("Pears", 0, 22, 40, 17), t("5", 92, 22, 8, 17)];
+  assert.deepEqual(compareText(drawn, list("3", "5")), same);
+  assert.deepEqual(compareText(drawn, list("5", "3")), { missing: ["3", "5"], extra: ["5", "3"] });
+  assert.deepEqual(compareText([t("3 of 5", 0, 0, 40, 17)], [t("5 of 3", 0, 0, 90, 20)]), { missing: ["3 of 5"], extra: ["5 of 3"] });
+  // React writes "{done} of {all}" as three texts.
+  const three = [t("3", 0, 0, 8, 17), t("of", 10, 0, 15, 17), t("5", 28, 0, 8, 17)];
+  assert.deepEqual(compareText(three, [t("3 of 5", 0, 0, 90, 20)]), same);
+  assert.deepEqual(compareText(three, [t("5 of 3", 0, 0, 90, 20)]), { missing: ["3 of 5"], extra: ["5 of 3"] });
+  const clock = [t("24", 0, 0, 20, 17), t(":", 20, 0, 5, 17), t("59", 25, 0, 20, 17)];
+  assert.deepEqual(compareText(clock, [t("24:59", 0, 0, 90, 20)]), same);
+  assert.deepEqual(compareText([t("24:59", 0, 0, 90, 20)], clock), same);
+  assert.deepEqual(compareText(clock, [t("59:24", 0, 0, 90, 20)]).extra, ["59:24"]);
+  // One paragraph, or one text per line of it.
+  assert.deepEqual(compareText([t("one two three four", 0, 0, 80, 34)], [t("one two", 0, 0, 80, 17), t("three four", 0, 17, 80, 17)]), same);
+});
+
 test("the port gets the same moments as the original", () => {
   const steps = ["click go", "wait 5s", "type hi", "press Enter", "hover go", "press x"].map(parseStep);
   const { events, looks } = script(steps, { go: { port: "run" } });

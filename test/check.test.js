@@ -44,7 +44,7 @@ test("a faithful port passes, and the report says what was not checked", async (
   assert.match(html, /https:\/\/www\.electronjs\.org/);
 });
 
-for (const fault of ["missing button", "wrong colour", "moved 4 pt", "missing title", "missing border", "wrong word", "hidden text only", "does not react"])
+for (const fault of ["missing button", "wrong colour", "moved 4 pt", "missing title", "missing border", "wrong word", "swapped values", "hidden text only", "does not react"])
   test(`caught: ${fault}`, async () => {
     const r = await run(project(), fault);
     assert.equal(r.verdict, "different");

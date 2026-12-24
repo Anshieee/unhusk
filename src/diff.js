@@ -90,13 +90,59 @@ export function comparePixels(a, b, scale, ignore = []) {
   return { pixels: round((count / (W * H)) * 100), block: round(blocks[0]?.share ?? 0), line: line / scale, blocks: blocks.slice(0, 5).map((k) => ({ ...k, share: round(k.share) })), map: { width: W, height: H, data: map } };
 }
 
-const words = (list) => list.flatMap((t) => t.text.normalize("NFC").split(" ")).filter(Boolean);
+const words = (list) => list.flatMap((t, of) => t.text.normalize("NFC").split(" ").filter(Boolean).map((word, at) => ({ word, rect: t.rect, of, at })));
 
-/** Words on screen that only one side shows. How a line is cut into pieces does not matter. */
+/** Two boxes [x, y, width, height] are in the same place when they share half of the smaller one, give or take a point. */
+const along = (a, b, i) => Math.min(a[i] + a[i + 2], b[i] + b[i + 2]) - Math.max(a[i], b[i]) + 1 >= Math.min(a[i + 2], b[i + 2]) / 2;
+const meet = (a, b) => !a || !b || (along(a, b, 0) && along(a, b, 1));
+
+/** Words in the order a person reads them: line by line, and from left to right in a line. */
+function reading(list) {
+  if (list.some((w) => !w.rect)) return list;
+  const middle = (w) => w.rect[1] + w.rect[3] / 2, out = [];
+  for (const w of [...list].sort((a, b) => middle(a) - middle(b))) {
+    const line = out.at(-1);
+    line && middle(w) < line[0].rect[1] + line[0].rect[3] ? line.push(w) : out.push([w]);
+  }
+  return out.flatMap((line) => line.sort((a, b) => a.rect[0] - b.rect[0] || a.of - b.of || a.at - b.at));
+}
+const RIGHT_TO_LEFT = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+
+/** Texts whose words are all there, but that the other side shows in another order: 3 of 5 and 5 of 3. */
+function turned(pairs, mine, other) {
+  const by = new Map(), out = [];
+  for (const p of pairs) by.set(p[mine].of, [...(by.get(p[mine].of) ?? []), p]);
+  for (const own of by.values()) {
+    const theirs = own.map((p) => p[other]), one = theirs.every((w) => w.of === theirs[0].of);
+    if (own.length < 2 || (!one && RIGHT_TO_LEFT.test(own.map((p) => p[mine].word).join("")))) continue;
+    const said = (list) => list.map((w) => w.word).join(" ");
+    const here = said(own.map((p) => p[mine]).sort((a, b) => a.at - b.at)), there = said(one ? theirs.sort((a, b) => a.at - b.at) : reading(theirs));
+    if (here !== there) out.push([here, there]);
+  }
+  return out;
+}
+
+/**
+ * Words that only one side shows. A word counts as shown when the other side has it in the same
+ * place, so two values that changed places are two mistakes. How a line is cut into pieces does
+ * not matter: 24, : and 59 next to each other are 24:59.
+ */
 export function compareText(a, b) {
-  const left = new Map();
-  for (const w of words(a)) left.set(w, (left.get(w) ?? 0) + 1);
-  const extra = [];
-  for (const w of words(b)) left.get(w) ? left.set(w, left.get(w) - 1) : extra.push(w);
-  return { missing: [...left].flatMap(([w, n]) => Array(n).fill(w)), extra };
+  const left = words(a), right = words(b), taken = new Map();
+  const take = (l, seen) => right.some((r, j) => !seen.has(j) && r.word === l.word && meet(l.rect, r.rect) && (seen.add(j), !taken.has(j) || take(taken.get(j), seen)) && taken.set(j, l));
+  let missing = left.filter((l) => !take(l, new Set())), extra = right.filter((_, j) => !taken.has(j));
+  const joined = (whole, pieces) => whole.filter((w) => {
+    const near = w.rect ? pieces.filter((p) => p.rect && meet(p.rect, w.rect)) : [];
+    for (const row of [near, reading(near)])
+      for (let i = 0; i < row.length; i++)
+        for (let j = i + 2, said = row[i].word; j <= row.length && w.word.startsWith(said); j++)
+          if ((said += row[j - 1].word) === w.word) return row.slice(i, j).forEach((p) => pieces.splice(pieces.indexOf(p), 1)), false;
+    return true;
+  });
+  extra = joined(extra, missing);
+  missing = joined(missing, extra);
+  const pairs = [...taken].map(([j, l]) => ({ l, r: right[j] })), moved = new Map();
+  for (const [here, there] of turned(pairs, "l", "r")) moved.set(here, there);
+  for (const [there, here] of turned(pairs, "r", "l")) if (![...moved].some(([h, t]) => h.includes(here) || t.includes(there))) moved.set(here, there);
+  return { missing: [...missing.map((w) => w.word), ...moved.keys()], extra: [...extra.map((w) => w.word), ...moved.values()] };
 }

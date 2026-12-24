@@ -25,6 +25,8 @@ const faults = {
   },
   "missing title": () => each([20, 20, 80, 32], (d, p) => d.set([250, 250, 249], p)),
   "wrong word": () => (text = text.map((t) => (t.text === "Notes" ? { ...t, text: "Note" } : t))),
+  // Every word is there, but two of them changed places.
+  "swapped values": () => (text = text.map((t, i) => (i < 2 ? { ...t, text: text[1 - i].text } : t))),
   "hidden text only": () => (text = [...text, { text: "Extra", rect: [0, 0, 10, 10] }]),
   "does not react": () => {
     const zero = decode(fs.readFileSync(path.join(rec, "0.png")));
