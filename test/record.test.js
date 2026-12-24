@@ -11,7 +11,17 @@ import { after, before, test } from "node:test";
 import { comparePixels } from "../src/diff.js";
 import { loadPlan, parseStep } from "../src/plan.js";
 import { decode } from "../src/png.js";
-import { record, runApp } from "../src/record.js";
+import * as recorder from "../src/record.js";
+
+/** One place for each core. With all apps open at once, a small computer is so slow that some give up on their window. */
+let places = os.availableParallelism();
+const waiting = [];
+const inTurn = (work) => async (...a) => {
+  while (!places) await new Promise((go) => waiting.push(go));
+  places--;
+  return work(...a).finally(() => (places++, waiting.shift()?.()));
+};
+const record = inTurn(recorder.record), runApp = inTurn(recorder.runApp);
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
 const dir = path.join(root, "app");
