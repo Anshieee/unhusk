@@ -32,14 +32,12 @@ const under = (x, y) => `(function look(root) {
 const FOCUSED = "(function look(root) { const e = root.activeElement; return (e?.shadowRoot && look(e.shadowRoot)) || e; })(document)";
 
 /**
- * For the first page only: the empty one before it (see `blank`) still counts in `history.length`.
- * Going back, the page hears the right number from the browser.
+ * For the first page only: in `history.length` the empty one before it (see `blank`) still counts, in
+ * some versions of Electron only until the page hears that it is gone. The page's own list has no trace of it.
  */
 const FIRST = `(() => {
   const { get, ...how } = Object.getOwnPropertyDescriptor(History.prototype, "length");
-  let extra = 1;
-  navigation.addEventListener("currententrychange", (e) => e.navigationType === "traverse" && (extra = 0));
-  Object.defineProperty(History.prototype, "length", { ...how, get() { return get.call(this) - extra; } });
+  Object.defineProperty(History.prototype, "length", { ...how, get() { return (self === top && navigation.entries().length) || Math.max(1, get.call(this) - 1); } });
 })();`;
 
 /** What opens a window of the system, which nobody can look into, and the keys that open it. */

@@ -185,7 +185,7 @@ test("when the window closes, the recording goes on in the next one, and says so
   assert.deepEqual([looks[0], looks[2], from.includes("Starting"), to.includes("Main")], [["Starting"], ["Main"], true, true]);
   const [login, , , home, later] = seen("sign-in", "signin");
   has(home, "Hello Ada, page 1", "0 ticks");
-  assert.deepEqual([login.elements.at(-1).placeholder, words(later)], ["Your name", ["Hello Ada, page 1", "2 ticks at 12:00:03"]]);
+  assert.deepEqual([login.elements.at(-1).placeholder, words(later)], ["Your name", ["Hello Ada, page 1", "2 ticks at 12:00:03, page 2"]]);
   assert.match(said.signin, /A window closed:\n  app\/login\.html closed during "sign in", and the recording went on in app\/home\.html\?name=Ada\nIf the first/);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, "signin/recording/lock.json"), "utf8")).unreached, ["home.html:6 neverCalled"]);
 });
