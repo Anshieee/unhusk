@@ -9,7 +9,7 @@ await app.whenReady();
 const tray = new Tray(nativeImage.createEmpty());
 tray.setToolTip("Tray app");
 tray.on("click", (_event, bounds) => {
-  const win = new BrowserWindow({ width: 200, height: 100, x: bounds.x, y: bounds.y, opacity: 0.9, fullscreen: true });
+  const win = new BrowserWindow({ width: 200, height: 100, x: bounds.x, y: bounds.y, opacity: 0.9, fullscreen: true, webPreferences: { zoomFactor: 1.25 } });
   win.show();
   // Asked of Electron itself, because the recorder tells the app that its window is there.
   const seen = process.platform !== "linux" && BrowserWindow.prototype.isVisible.call(win);

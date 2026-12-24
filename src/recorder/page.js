@@ -399,11 +399,11 @@ export class Page {
   /** What the page shows now. A new one gets a few frames more, as no time has passed on it yet. */
   async observe(picture, frames = 2) {
     await this.settle(frames);
-    const shown = await this.js(LOOK);
+    const { width, height, scale } = this.job, shown = await this.js(`(${LOOK})(${scale})`);
     const { data } = await this.cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
     if (picture) fs.writeFileSync(picture, Buffer.from(data, "base64"));
     const page = await this.js("({ effects: __unhusk.effects.splice(0), late: __unhusk.late() })");
     for (const id of [...this.frames]) page.effects.push(...((await this.js("globalThis.__unhusk?.effects.splice(0)", id).catch(() => null)) ?? []));
-    return { ...shown, effects: [...noted(), ...page.effects], errors: seen.thrown.splice(0), late: this.late || page.late || undefined };
+    return { size: [width, height], ...shown, effects: [...noted(), ...page.effects], errors: seen.thrown.splice(0), late: this.late || page.late || undefined };
   }
 }

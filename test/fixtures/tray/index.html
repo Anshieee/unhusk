@@ -1,4 +1,5 @@
 <!doctype html>
 <meta charset="utf-8">
-<p id="state"></p>
-<script>document.getElementById("state").textContent = new URLSearchParams(location.search).get("state");</script>
+<p id="state"></p><button id="far" style="position: fixed; right: 0; bottom: 0; width: 40px; height: 16px">Far</button>
+<script>document.getElementById("state").textContent = new URLSearchParams(location.search).get("state");
+document.getElementById("far").onclick = (e) => (document.getElementById("state").textContent = `Clicked at ${e.clientX}, ${e.clientY}`);</script>

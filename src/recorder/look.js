@@ -1,8 +1,9 @@
-// Runs in the page. Returns what a person can see, plus the styles a port needs.
-(() => {
-  const W = innerWidth, H = innerHeight;
+// Runs in the page. Returns what a person can see, plus the styles a port needs. `scale` is the
+// number of pixels in a point of the window. The app may have zoomed its page, which makes them more.
+(scale) => {
+  const W = innerWidth, H = innerHeight, zoom = devicePixelRatio / scale;
   const clean = (s) => s.replace(/[\uE000-\uF8FF]/g, "").replace(/\s+/g, " ").trim();
-  const box = (r) => [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 100) / 100);
+  const box = (r) => [r.x, r.y, r.width, r.height].map((n) => Math.round(n * zoom * 100) / 100);
   /** What is left of a box inside an area [left, top, right, bottom]. */
   const cut = (a, l, t, r, b) => [Math.max(a[0], l), Math.max(a[1], t), Math.min(a[2], r), Math.min(a[3], b)];
   /** Some of it can be seen. A label for screen readers is often one pixel large, and cannot. */
@@ -124,5 +125,5 @@
     if (apart) before = " ";
   };
   walk(document.body, { flow: all, absolute: all, fixed: all });
-  return { title: document.title, size: [W, H], text, elements };
-})();
+  return { title: document.title, zoom: zoom === 1 ? undefined : zoom, text, elements };
+}

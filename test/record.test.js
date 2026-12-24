@@ -68,7 +68,7 @@ before(async () => {
   fs.appendFileSync(path.join(root, "large/app/index.html"), '<script src="many.js"></script>');
   const many = record(loadPlan(large), () => {});
   const helpers = recorded("helpers", { window: { width: 300, height: 200 }, targets: { add: "#add", ask: "#ask" }, flows: { ask: ["click add", "wait 5m", "click ask"] } });
-  const tray = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", flows: { start: ["wait 1s"] } });
+  const tray = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", targets: { far: "#far" }, flows: { start: ["wait 1s", "click far"] } });
   await recorded("app", {
     window: { width: 300, height: 480 },
     targets: { inside: ".inside", ...Object.fromEntries(["field", "ask", "reach", "throw", "save", "time", "never", "next", "soon"].map((id) => [id, `#${id}`])) },
@@ -82,7 +82,13 @@ before(async () => {
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-test("a menu bar app opens its window, no window shows, and its main process is in the same place", () => assert.deepEqual(words(seen("start", "tray")[0]), ["kept hidden in Asia/Tokyo"]));
+test("a menu bar app opens its window, no window shows, and its main process is in the same place", () => assert.deepEqual(words(seen("start", "tray")[0]), ["kept hidden in Asia/Tokyo", "Far"]));
+
+test("on a page that is zoomed in, things are where a person sees and clicks them", () => {
+  const { size, zoom, elements, text } = seen("start", "tray")[2];
+  assert.deepEqual([size, zoom, elements.find((e) => e.path === "#far").rect], [[200, 100], 1.25, [150, 80, 50, 20]]);
+  assert.equal(text[0].text, "Clicked at 140, 72");
+});
 
 test("typing sends real keys", () => {
   const looks = seen("keys");
