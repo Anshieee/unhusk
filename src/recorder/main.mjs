@@ -82,13 +82,16 @@ async function run() {
   const win = await mainWindow(), page = pages.get(win.webContents), name = address(win);
   win.once("closed", () => quit(1, { error: `${doing}: the window ${name} closed. If it is not the one to record, set "window": { "match": … } in unhusk.json to a part of the address of the right one` }));
   await page.ready;
+  // A page may show other things when it is wider, so it is listed at the size that the app gave its window.
+  const [width, height] = win.getContentSize();
+  if (job.list && width && height) await page.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: job.scale, mobile: false });
   // Many apps send their page something once it is there.
   await page.arrive(ACTION_MS);
   const out = [await page.observe(job.shots && path.join(job.shots, "0.png"), 8)];
   if (job.list)
     return quit(0, {
       done: await page.js(`[...document.querySelectorAll("a,button,input,textarea,select,summary,[role=button],[role=tab],[role=checkbox],[role=menuitem],[onclick],[tabindex]")].filter((e) => e.checkVisibility()).map((e) => ({ tag: e.tagName.toLowerCase(), types: e.matches("textarea, input:not([type=button], [type=submit], [type=reset], [type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=image])"), id: e.id, label: (e.getAttribute("aria-label") || e.title || e.innerText || e.placeholder || e.name || "").replace(/[\\uE000-\\uF8FF]/g, "").replace(/\\s+/g, " ").trim(), path: (function p(e) { if (e.id) return "#" + CSS.escape(e.id); const q = e.parentElement; if (!q) return e.tagName.toLowerCase(); const n = [...q.children].filter((c) => c.tagName === e.tagName); return p(q) + " > " + e.tagName.toLowerCase() + (n.length > 1 ? ":nth-of-type(" + (n.indexOf(e) + 1) + ")" : ""); })(e) }))`),
-      look: out[0], size: [page.wc.getOwnerBrowserWindow().getContentSize()],
+      size: [width, height],
     });
   for (const [i, step] of job.steps.entries()) {
     doing = `step ${i + 1} (${step.raw})`;

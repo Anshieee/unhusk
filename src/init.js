@@ -28,7 +28,7 @@ export async function init(dir, app, force, log) {
     if (!there) writeJson(file, plan);
     throw new Problem(`${there ? "" : "unhusk.json was written, but "}the app did not open: ${e.message}`);
   }
-  const [w, h] = seen.size[0];
+  const [w, h] = seen.size;
   if (w && h) Object.assign(plan.window, { width: w, height: h });
   let field, first;
   const known = new Map(Object.entries(plan.targets).map(([n, t]) => [t.electron ?? t, n]));
