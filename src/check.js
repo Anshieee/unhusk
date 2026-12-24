@@ -91,12 +91,15 @@ export function lastCheck(plan) {
   return r;
 }
 
+/** What to say when the port's picture does not have the size that it was asked for. */
+export const misfit = ({ width, height, scale }, [original, port]) => `the port drew ${port.join("×")} pixels. With --size ${width}x${height} --scale ${scale} it has to draw ${original.join("×")}`;
+
 export function accept(plan, id, reason) {
   if (!reason?.trim()) throw new Problem('say why the difference is right: unhusk accept ID --reason "..."');
-  const l = lastCheck(plan).looks.find((x) => x.id === id);
+  const { looks, window } = lastCheck(plan), l = looks.find((x) => x.id === id);
   if (!l) throw new Problem(`there is no look "${id}"`);
   if (!l.failed.length) throw new Problem(`"${id}" is the same on both sides, there is nothing to accept`);
-  if (l.size) throw new Problem(`"${id}" has different sizes on both sides. Make the port's window ${l.size[0].join("×")} pixels`);
+  if (l.size) throw new Problem(`"${id}" cannot be accepted: ${misfit(window, l.size)}`);
   const [slug, i] = id.split("/");
   fs.mkdirSync(plan.accepted, { recursive: true });
   fs.copyFileSync(path.join(plan.recording, slug, `${i}.png`), keep(plan, id, "original"));

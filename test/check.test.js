@@ -200,6 +200,14 @@ test("an acceptance needs a reason and ends when the difference changes", async 
   assert.throws(() => accept(p.plan(), "help/0", "x"), /nothing to accept/);
 });
 
+test("a port that does not draw at the scale it was asked for is told so", async () => {
+  const p = project(), r = await run(p, "ignores --scale");
+  assert.equal(r.verdict, "different");
+  assert.ok(r.looks.every((l) => l.state === "different"));
+  assert.throws(() => accept(p.plan(), "help/0", "x"), /"help\/0" cannot be accepted: the port drew 360×420 pixels\. With --size 360x420 --scale 2 it has to draw 720×840/);
+  assert.match(fs.readFileSync(report(p.plan()), "utf8"), /"size":\[\[720,840\],\[360,420\]\]/);
+});
+
 test("an edited recording, a changed plan and a changed app are refused, and what another unhusk recorded", async () => {
   let p = project();
   fs.writeFileSync(path.join(p.dir, "recording/lock.json"), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(p.dir, "recording/lock.json"), "utf8")), version: 1 }));

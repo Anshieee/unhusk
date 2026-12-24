@@ -1,6 +1,6 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { accept, check } from "./check.js";
+import { accept, check, misfit } from "./check.js";
 import { LENGTHS, loadPlan } from "./plan.js";
 import { record } from "./record.js";
 import { Problem, bold, dim, green, plural, red, table, yellow } from "./util.js";
@@ -58,7 +58,7 @@ export async function main(argv) {
         else {
           const mark = { same: green("same"), accepted: yellow("accepted"), different: red("different") };
           log(table([["look", "after", "", "pixels", "worst block", "line", "spot", "text"].map((s) => dim(s)), ...r.looks.map((l) => [l.id, l.step, mark[l.state], `${l.pixels}%`, `${l.block}%`, l.line ? `${l.line} pt` : "", l.spot ? `${l.spot} pt` : "", [l.text.missing.length ? `missing: ${l.text.missing.join(" ")}` : "", l.text.extra.length ? `extra: ${l.text.extra.join(" ")}` : ""].filter(Boolean).join("; ") || "equal"])]));
-          for (const l of r.looks.filter((x) => x.size)) log(`\n${l.id}: the pictures have different sizes: ${l.size.map((s) => s.join("×")).join(" and ")}`);
+          for (const [said, looks] of Map.groupBy(r.looks.filter((l) => l.size), (l) => misfit(r.window, l.size))) log(`\n${looks.length < r.looks.length ? looks.map((l) => l.id).join(", ") : "In every look"}: ${said}.`);
           const n = (s) => r.looks.filter((l) => l.state === s).length;
           log(`\n${bold(r.verdict === "same" ? "No unexpected difference" : `${n("different")} different`)}, ${n("same")} the same, ${n("accepted")} accepted.`);
           if (r.loosened.length) log(yellow(`Looser than usual: ${r.loosened.map((k) => `${k} ${r.limits[k]}${LENGTHS.includes(k) ? " pt" : "%"}`).join(", ")}. The report says so too.`));

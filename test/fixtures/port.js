@@ -51,6 +51,11 @@ const faults = {
     if (fs.existsSync(f)) text = [...text, { text: "Remembered", rect: [0, 0, 10, 10] }];
     fs.writeFileSync(f, "x");
   },
+  "ignores --scale": () => {
+    const [w, h] = [img.width / 2, img.height / 2], data = Buffer.alloc(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) img.data.copy(data, (y * w + x) * 4, (y * 2 * img.width + x * 2) * 4, (y * 2 * img.width + x * 2) * 4 + 4);
+    picture = () => encode({ width: w, height: h, data });
+  },
   "fails after drawing": () => (process.exitCode = 1, console.error("panicked at the end")),
   crash: () => process.exit(3),
   hangs: () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0),

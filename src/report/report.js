@@ -13,7 +13,7 @@ function show(i) {
   }
   const lines = [];
   if (l.reason) lines.push(l.reason);
-  if (l.size) lines.push(`The pictures have different sizes: ${l.size.map((s) => s.join(" × ")).join(" and ")}.`);
+  if (l.size) lines.push(`The original has ${l.size[0].join(" × ")} pixels, and the port drew ${l.size[1].join(" × ")}.`);
   if (l.missing.length) lines.push(`Only the original shows: ${l.missing.join(" ")}`);
   if (l.extra.length) lines.push(`Only the port shows: ${l.extra.join(" ")}`);
   if (!l.size) lines.push(`${l.pixels}% of pixels differ, ${l.block}% in the worst square${l.line >= 1 ? `, longest wrong line ${l.line}\u00a0pt` : ""}${l.spot ? `, largest wrong spot ${l.spot}\u00a0pt` : ""}.`);
