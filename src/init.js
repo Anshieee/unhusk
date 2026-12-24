@@ -1,39 +1,49 @@
 import fs from "node:fs";
 import path from "node:path";
-import { loadPlan, slug } from "./plan.js";
-import { findElectron, runApp } from "./record.js";
-import { Problem, bold, writeJson } from "./util.js";
+import { asPlan, slug } from "./plan.js";
+import { findElectron, ready, runApp } from "./record.js";
+import { Problem, bold, readJson, writeJson } from "./util.js";
 
 const name = (e) => [...slug([e.id, e.label, e.tag].find((s) => /[\p{L}\p{N}]/u.test(s)))].slice(0, 32).join("");
 
-/** Opens the app once, hidden, and writes down what can be clicked. */
+/**
+ * Opens the app once, hidden, and writes down its window's size and what can be clicked in it. What
+ * a person wrote into unhusk.json stays: some apps open only once "electron", "page" or
+ * "window.match" is set there.
+ */
 export async function init(dir, app, force, log) {
-  const file = path.join(dir, "unhusk.json");
-  if (fs.existsSync(file) && !force) throw new Problem(`${file} is already there. Use --force to write it again.`);
-  if (!fs.existsSync(path.join(app, "package.json"))) throw new Problem(`${app} has no package.json`);
-  findElectron({ app, dir });
+  const file = path.join(dir, "unhusk.json"), there = fs.existsSync(file), old = there ? readJson(file) : {};
+  if (Object.values(old?.flows ?? {}).some((f) => f?.length) && !force) throw new Problem(`${file} is already there. With --force, unhusk looks at the app again. It keeps your flows, targets and settings, and sets the window's size.`);
   const rel = path.relative(dir, app).split(path.sep).join("/") || ".";
   const port = rel === "." ? "port/target" : "target";
-  const plan = { app: rel, window: { width: 800, height: 600, scale: 2 }, port: { check: `${port}/debug/my-port`, release: `${port}/release/my-port` }, targets: {}, flows: { open: [] } };
-  writeJson(file, plan);
+  const plan = { app: rel, window: {}, port: { check: `${port}/debug/my-port`, release: `${port}/release/my-port` }, targets: {}, flows: { open: [] }, ...old };
+  Object.assign(plan, { app: rel, window: { width: 800, height: 600, scale: 2, ...plan.window } });
+  const whole = asPlan(plan, file);
+  ready(whole);
+  findElectron(whole);
   let seen;
   try {
-    seen = await runApp(loadPlan(file), { list: true });
+    seen = await runApp(whole, { list: true });
   } catch (e) {
-    throw new Problem(`unhusk.json was written, but the app did not open: ${e.message}\nIf its window cannot be reached this way, set "page" in unhusk.json to the window's HTML file. It is then recorded without the main process.`);
+    if (!there) writeJson(file, plan);
+    throw new Problem(`${there ? "" : "unhusk.json was written, but "}the app did not open: ${e.message}`);
   }
   const [w, h] = seen.size[0];
   if (w && h) Object.assign(plan.window, { width: w, height: h });
   let field, first;
+  const known = new Map(Object.entries(plan.targets).map(([n, t]) => [t.electron ?? t, n]));
   for (const e of seen.done) {
-    let n = name(e);
-    for (let i = 2; plan.targets[n]; i++) n = `${name(e)}-${i}`;
-    plan.targets[n] = e.path;
+    let n = known.get(e.path) ?? name(e);
+    if (!known.has(e.path)) {
+      for (let i = 2; plan.targets[n]; i++) n = `${name(e)}-${i}`;
+      plan.targets[n] = e.path;
+    }
     first ??= n;
     if (e.types) field ??= n;
   }
   writeJson(file, plan);
   log(`Wrote ${bold("unhusk.json")}: a ${plan.window.width}×${plan.window.height} window with ${seen.done.length} things to click or type in.`);
+  if (Object.values(plan.flows).some((f) => f.length)) return;
   const flow = field ? `"add an item": ["click ${field}", "type Buy milk", "press Enter", "wait 1s"]` : `"press a button": ["click ${first ?? "NAME"}", "wait 1s"]`;
   log(`Now write the flows that matter, for example:\n\n  ${flow}\n\nThen run: unhusk record`);
 }

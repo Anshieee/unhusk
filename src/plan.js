@@ -53,8 +53,10 @@ function shape(value, fields, where) {
   }
 }
 
-export function loadPlan(file) {
-  const p = readJson(file);
+export const loadPlan = (file) => asPlan(readJson(file), file);
+
+/** What unhusk.json says, with every path made whole and everything left out filled in. */
+export function asPlan(p, file) {
   shape(p, FIELDS, "unhusk.json");
   const dir = path.dirname(path.resolve(file));
   const at = (x) => (x == null ? null : path.resolve(dir, x));

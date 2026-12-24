@@ -27,7 +27,7 @@ const unhusk = (...args) => {
 const plan = { app: "app", electron: process.execPath, flows: { a: [] } };
 
 test("init writes nothing when Electron is not installed", () => {
-  const dir = folder("no-electron", { "app/package.json": {} });
+  const dir = folder("no-electron", { "app/package.json": {}, "app/index.js": "" });
   const { code, said } = unhusk("init", "app", "-C", "no-electron");
   assert.equal(code, 2);
   assert.match(said, /Electron was not found/);
