@@ -13,7 +13,7 @@ unhusk runs the original once, writes down what it showed, and then holds the po
 - **Input is real.** Clicks and keys go through Chromium's input system at the element's position. A click on something that is hidden or covered fails, as it would for a person.
 - **Effects are held back.** Opening links, menus, dialogs and pickers, notifications, sounds, speech, the clipboard, downloads, the trash, updates, restarting and quitting are written down instead of done, whether the main process, a preload script or a page asks for them. Permissions such as the camera are refused. This is not a sandbox: what the app writes to disk itself or sends over the network does happen. `record` prints the hosts it reached, from pages and from the main process.
 - **The profile is empty.** Each flow starts from a first launch, with its own home folder. Three flows are recorded at a time, or one when the app listens on a port of its own or starts a program that goes on running.
-- **Errors are kept.** What the app throws while it is recorded, in a page or in the main process, is printed and stored.
+- **Errors are kept.** What the app throws while it is recorded, in a page or in the main process, is printed and stored, and the recording goes on. Only an error in the main process before the app has a window ends it. What goes wrong in a worker, or in a frame that is sandboxed or from another site, is not seen.
 
 After every step it stores a screenshot, the visible words with their positions, and the computed styles of everything painted, with the placeholders of empty fields (`seen.json`). The styles are not compared. They are there for whoever writes the port: exact colours, sizes and fonts, without guessing from a picture.
 

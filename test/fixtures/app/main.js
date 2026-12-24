@@ -27,6 +27,7 @@ app.whenReady().then(() => {
   });
   ipcMain.on("nobody", () => app.quit());
   ipcMain.on("reject", () => Promise.reject(new Error("rejected on purpose")));
+  ipcMain.on("throw", () => { throw new Error("thrown on purpose"); });
   const win = new BrowserWindow({ width: 300, height: 480, useContentSize: true, webPreferences: { preload: path.join(__dirname, "preload.js"), sandbox: false } });
   win.webContents.once("did-finish-load", () => win.webContents.send("told", "Told once"));
   win.once("ready-to-show", () => win.webContents.send("told", (win.webContents.navigationHistory?.canGoBack ? win.webContents.navigationHistory : win.webContents).canGoBack() ? "Not the first page" : "Ready"));

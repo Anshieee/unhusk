@@ -63,7 +63,7 @@
     speechSynthesis.speak(new SpeechSynthesisUtterance("aloud"));
   };
   $("told").onclick = () => say("Nobody clicks here");
-  $("throw").onclick = () => { api.tell("reject"); throw new Error("broken on purpose"); };
+  $("throw").onclick = () => { api.tell("reject"); api.tell("throw"); for (let i = 1; i < 9; i++) setTimeout(() => { throw new Error(`one of many, ${i}`); }, i); throw new Error("broken on purpose"); };
   customElements.define("x-card", class extends HTMLElement {
     connectedCallback() {
       this.attachShadow({ mode: "open" }).innerHTML = '<button class="inside">In the shadow</button> <slot></slot>';

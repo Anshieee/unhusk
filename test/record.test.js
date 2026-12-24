@@ -417,9 +417,10 @@ test("whoever stops unhusk stops the app too, and nothing is left behind", { ski
 });
 
 test("errors of the app itself are kept", () => {
-  for (const said of ["broken on purpose", "main process: Error: rejected on purpose"]) assert.ok(lock.errors.some((e) => e.includes(said)), JSON.stringify(lock.errors));
+  for (const said of ["broken on purpose", "main process: Error: rejected on purpose", "main process: Error: thrown on purpose"]) assert.ok(lock.errors.some((e) => e.includes(said)), JSON.stringify(lock.errors));
   // Electron says so itself when it notices that a question will never be answered. That may be too late.
-  assert.equal(lock.errors.filter((e) => !e.includes("reply was never sent")).length, 2, JSON.stringify(lock.errors));
+  assert.equal(lock.errors.filter((e) => !e.includes("reply was never sent")).length, 3 + 8, JSON.stringify(lock.errors));
+  assert.match(said.app, new RegExp(`The app itself threw errors while it was recorded:\\n(  .*\\n){8}  and ${lock.errors.length - 8} more, in recording/lock\\.json\\n`));
 });
 
 test("the hosts and functions of both processes are listed", () => {

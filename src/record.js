@@ -273,7 +273,8 @@ async function recordInto(folder, plan, log) {
   if (others.size) log(yellow(`The app shows other windows too, which are in no picture: ${[...others].sort().join(", ")}. To record one of them, set "window": { "match": … } in unhusk.json to a part of its address.`));
   if (views.size) log(yellow(`The app lays other pages over its window (WebContentsView or BrowserView), and no picture shows them: ${[...views].sort().join(", ")}. To record one, set "page" in unhusk.json to its HTML file.`));
   if (late.length) log(yellow(`The app was still loading something or waiting for an answer after 3 seconds, so these pictures were taken without it: ${late.sort().join(", ")}`));
-  if (errors.length) log(yellow(`The app itself threw errors while it was recorded:\n${[...new Set(errors)].slice(0, 8).map((e) => `  ${e}`).join("\n")}`));
+  const threw = [...new Set(errors)];
+  if (threw.length) log(yellow(`The app itself threw errors while it was recorded:\n${threw.slice(0, 8).map((e) => `  ${e}`).join("\n")}${threw.length > 8 ? `\n  and ${threw.length - 8} more, in recording/lock.json` : ""}`));
   if (wrote.length) log(yellow(`These files in the app's folder changed while it was recorded: ${wrote.slice(0, 3).join(", ")}${wrote.length > 3 ? ` and ${wrote.length - 3} more` : ""}. If the app wrote them, one flow may show what another one left there.`));
   if (hosts.size) log(`${dim("The app went online while recording:")} ${[...hosts].sort().join(", ")}`);
 }

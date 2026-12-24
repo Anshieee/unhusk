@@ -38,8 +38,10 @@ const quit = (code, m) => {
   exit(code);
 };
 const threw = (e) => void seen.thrown.push(`main process: ${e?.stack ?? e}`);
-process.on("uncaughtException", (e) => (process.listenerCount("uncaughtException") > ours ? threw(e) : quit(1, { error: `the app's main process threw: ${e?.stack ?? e}` })));
-const ours = process.listenerCount("uncaughtException"); // An app that listens itself goes on.
+// An app goes on after such an error, as it does without unhusk. Before it has a window it may never get one.
+let opened = false;
+process.on("uncaughtException", (e) => (opened || process.listenerCount("uncaughtException") > ours ? threw(e) : quit(1, { error: `the app's main process threw: ${e?.stack ?? e}` })));
+const ours = process.listenerCount("uncaughtException");
 process.on("unhandledRejection", threw);
 
 hold(quit);
@@ -144,6 +146,7 @@ async function run() {
     page.follows = false;
     await page.ready;
     // A page may show other things when it is wider, so it is listed at the size that the app gave its window.
+    opened = true;
     const [width, height] = win.getContentSize();
     if (job.list && width && height) await page.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: job.scale, mobile: false });
     // Many apps send their page something once it is there.
