@@ -50,7 +50,7 @@ export async function check(plan) {
     const dir = path.join(plan.results, "looks", flow.slug);
     fs.mkdirSync(dir, { recursive: true });
     const port = await look(plan, flow, i, dir, signal);
-    const a = decode(fs.readFileSync(path.join(flow.dir, `${i}.png`))), b = decode(fs.readFileSync(port.png));
+    const a = decode(fs.readFileSync(path.join(flow.dir, `${i}.png`))), b = port.picture;
     const { map, ...px } = comparePixels(a, b, plan.window.scale, port.carets);
     if (map) fs.writeFileSync(path.join(dir, `${i}.diff.png`), encode(map));
     const text = compareText(seen.text, port.text);

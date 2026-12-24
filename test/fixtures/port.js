@@ -11,6 +11,8 @@ const seen = JSON.parse(fs.readFileSync(path.join(rec, "seen.json"), "utf8"))[i]
 const img = decode(fs.readFileSync(path.join(rec, `${i}.png`)));
 let text = seen.text;
 
+let tree = () => JSON.stringify({ viewport: [360, 420], elements: text.map((t) => ({ text: t.text, rect: t.rect ?? [0, 0, 10, 10] })) }), picture = () => encode(img);
+
 const each = ([x, y, w, h], f) => {
   for (let j = y * 2; j < (y + h) * 2; j++) for (let k = x * 2; k < (x + w) * 2; k++) f(img.data, (j * img.width + k) * 4, k, j);
 };
@@ -45,9 +47,12 @@ const faults = {
   },
   "fails after drawing": () => (process.exitCode = 1, console.error("panicked at the end")),
   crash: () => process.exit(3),
+  "empty tree": () => (tree = () => "{}"),
+  "half a tree": () => (tree = () => '{"viewport": [360,'),
+  "half a picture": () => (picture = () => encode(img).subarray(0, 2000)),
 };
 faults[arg("--fault")]();
 // The time of day of the recording, for a port that shows it.
 if (process.env.TZ !== "UTC" || process.env.UNHUSK_CLOCK !== "2026-01-01T12:00:00Z") throw new Error("no clock");
-fs.writeFileSync(snap, encode(img));
-fs.writeFileSync(arg("--tree"), JSON.stringify({ viewport: [360, 420], elements: text.map((t) => ({ text: t.text, rect: t.rect ?? [0, 0, 10, 10] })) }));
+fs.writeFileSync(snap, picture());
+fs.writeFileSync(arg("--tree"), tree());

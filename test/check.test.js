@@ -62,6 +62,10 @@ test("a port that draws and then fails is an error too", async () => {
   await assert.rejects(run(project(), "fails after drawing"), /exit code 1[^]*panicked at the end/);
 });
 
+test("what the port wrote and nobody can read is an error, and no difference", async () => {
+  for (const fault of ["empty tree", "half a tree", "half a picture"]) await assert.rejects(run(project(), fault), /^Error: what the port wrote for ".*" look \d cannot be read/);
+});
+
 test("every look is a first launch: what the port saves is gone", async () => {
   assert.equal((await run(project(), "remembers")).verdict, "same");
 });

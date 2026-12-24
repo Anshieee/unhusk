@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { decode } from "./png.js";
 import { Problem, finallyDo, homeAt, readJson } from "./util.js";
 
 /** The port draws an action a frame or two after it arrives, so it is looked at a little later. */
@@ -62,10 +63,14 @@ export function look(plan, flow, i, dir, signal) {
         return reject(new Problem(`the port did not draw "${flow.name}" look ${i}. ${/tooling|headless/.test(log) || !log ? "A release build needs Rune's \"tooling\" feature; a debug build has it. " : ""}\n${(log || String(err ?? "")).trim().split("\n").slice(-5).join("\n")}`));
       // Pictures from a port that then crashed are not evidence of anything.
       if (err) return reject(new Problem(`the port drew "${flow.name}" look ${i} and then ${err.killed ? "did not end within 2 minutes" : `failed (${err.signal ?? `exit code ${err.code}`})`}.\n${log.trim().split("\n").slice(-5).join("\n")}`));
-      const tree = readJson(`${base}.tree.json`);
+      try {
+        const tree = readJson(`${base}.tree.json`), picture = decode(fs.readFileSync(`${base}.png`));
+        resolve({ picture, text: visible(tree), carets: tree.elements.filter((e) => e.focused && e.caret).map((e) => e.caret) });
+      } catch (e) {
+        return reject(new Problem(`what the port wrote for "${flow.name}" look ${i} cannot be read: ${e.message}. unhusk was tried with the Rune commit named in docs/how-it-works.md`));
+      }
       fs.rmSync(`${base}.tree.json`);
       fs.rmSync(`${base}.script.json`);
-      resolve({ png: `${base}.png`, text: visible(tree), carets: tree.elements.filter((e) => e.focused && e.caret).map((e) => e.caret) });
     });
     const clean = finallyDo(() => {
       p.kill("SIGKILL");
