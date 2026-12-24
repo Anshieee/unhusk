@@ -1,6 +1,7 @@
 // Electron's entry point while recording. It starts the app's own main process with nothing on
 // screen, plays the steps in its window, and saves what that shows.
 import { createRequire, syncBuiltinESMExports } from "node:module";
+import diagnostics from "node:diagnostics_channel";
 import fs from "node:fs";
 import path from "node:path";
 import { Session } from "node:inspector/promises";
@@ -25,12 +26,25 @@ const quit = (code, m) => {
   exit(code);
 };
 process.on("uncaughtException", (e) => quit(1, { error: `the app's main process threw: ${e.stack}` }));
+process.on("unhandledRejection", (e) => seen.thrown.push(`main process: ${e?.stack ?? e}`));
 
 hold(quit);
 prepareAll(job);
 app.setPath("userData", job.profile);
 app.setPath("sessionData", job.profile);
 electron.nativeTheme.themeSource = job.dark ? "dark" : "light";
+
+// The main process goes online in its own ways: Node's http, fetch and Electron's net.
+diagnostics.subscribe("http.client.request.start", ({ request: r }) => seen.hosts.add(r.getHeader("host") ?? r.host));
+diagnostics.subscribe("undici:request:create", ({ request: r }) => seen.hosts.add(new URL(r.origin).host));
+for (const m of ["request", "fetch"]) {
+  const old = electron.net[m].bind(electron.net);
+  electron.net[m] = (to, ...a) => {
+    const url = String(to?.url ?? to);
+    seen.hosts.add(URL.canParse(url) ? new URL(url).host : (to?.host ?? to?.hostname));
+    return old(to, ...a);
+  };
+}
 
 const windows = [];
 const pages = new WeakMap();
@@ -71,9 +85,10 @@ async function run() {
     }
   }
   fs.writeFileSync(job.out, JSON.stringify(out));
-  const root = fs.realpathSync(job.app).split(path.sep).join("/") + "/";
+  // The main process names a file by its real path, a page by the path it was opened with.
+  const roots = [fs.realpathSync(job.app), job.app].map((p) => p.split(path.sep).join("/") + "/");
   const ran = {};
-  for (const take of seen.reach) for (const [k, v] of Object.entries(await take(root).catch(() => ({})))) ran[k] = ran[k] || v;
+  for (const take of seen.reach) for (const [k, v] of Object.entries(await take(roots).catch(() => ({})))) ran[k] = ran[k] || v;
   quit(0, { done: true, reach: ran, hosts: [...seen.hosts].filter(Boolean).sort(), versions: { electron: process.versions.electron, chrome: process.versions.chrome } });
 }
 

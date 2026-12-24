@@ -122,5 +122,11 @@ test("a recording that fails leaves the old one alone", async () => {
 });
 
 test("errors of the app itself are kept", () => {
-  assert.ok(lock.errors.some((e) => /broken on purpose/.test(e)), JSON.stringify(lock.errors));
+  for (const said of ["broken on purpose", "main process: Error: rejected on purpose"]) assert.ok(lock.errors.some((e) => e.includes(said)), JSON.stringify(lock.errors));
+  assert.equal(lock.errors.length, 2, JSON.stringify(lock.errors));
+});
+
+test("the hosts and functions of both processes are listed", () => {
+  assert.deepEqual(lock.hosts, ["127.0.0.1:48101", "127.0.0.1:48102", "127.0.0.1:48103"]);
+  for (const f of [/^index\.html:\d+ .*onclick/, /^main\.js:\d+ .*app\.quit/]) assert.ok(lock.unreached.some((u) => f.test(u)), lock.unreached.join("\n"));
 });
