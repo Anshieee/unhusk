@@ -13,6 +13,7 @@ app.whenReady().then(() => {
     const file = path.join(__dirname, new URL(r.url).pathname);
     return new Response(fs.readFileSync(file), { headers: { "content-type": type[path.extname(file)] } });
   });
+  session.defaultSession.on("will-download", (_e, item) => item.setSavePath(path.join(__dirname, "downloaded.txt")));
   ipcMain.handle("ask", () => new Promise((r) => setTimeout(r, 5, new Date(2021, 1, 1))));
   ipcMain.on("search", (e) => setTimeout(() => e.reply("told", "found", "5 results"), 200));
   ipcMain.on("focused", () => BrowserWindow.getFocusedWindow().webContents.send("told", "focused", "has the focus"));

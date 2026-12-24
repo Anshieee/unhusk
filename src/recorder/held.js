@@ -131,6 +131,14 @@ export function holdShell({ clipboard, nativeImage, shell }, note, board) {
   });
 }
 
+/** Lets a file that the app downloads end up in the temporary folder, wherever the app wants it. */
+export function divert(item, file) {
+  let wanted = "";
+  item.setSavePath(file);
+  Object.assign(item, { setSavePath: (p) => void (wanted = p), getSavePath: () => wanted, setSaveDialogOptions() {} });
+  Object.defineProperty(item, "savePath", { get: () => wanted, set: (p) => (wanted = p) });
+}
+
 export function hold(quit) {
   standIn(quit);
   holdShell(electron, note, board);

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { KEYS } from "../plan.js";
-import { UNSEEN, board, holdShell, note, noteLink, noted } from "./held.js";
+import { UNSEEN, board, divert, holdShell, note, noteLink, noted } from "./held.js";
 import { startReach } from "./reach.js";
 
 const electron = createRequire(import.meta.url)("electron");
@@ -61,12 +61,13 @@ const board = { get: () => ipcRenderer.sendSync("unhusk-text"), set: (text) => i
 const { invoke } = ipcRenderer;
 ipcRenderer.invoke = (...a) => globalThis.__unhusk.during(invoke.apply(ipcRenderer, a));
 `);
+  let downloads = 0;
   app.on("session-created", (s) => {
     s.registerPreloadScript ? s.registerPreloadScript({ type: "frame", filePath: preload }) : s.setPreloads([...s.getPreloads(), preload]);
     // Without a path, Electron asks the person for one.
     s.on("will-download", (_e, item) => {
       note("download", { path: item.getFilename() });
-      item.setSavePath(path.join(job.profile, "..", "downloaded"));
+      divert(item, path.join(job.profile, "..", `download-${++downloads}`));
     });
   });
 }

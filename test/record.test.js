@@ -193,6 +193,11 @@ test("a date from elsewhere is a date", () => has(seen("reach", "clock")[1], "da
 
 const held = (kind) => seen("reach", "clock")[1].effects.filter((e) => e.kind === kind).map((e) => e.message ?? e.path).sort();
 
+test("a download ends up in the temporary folder, wherever the app wants it", () => {
+  assert.deepEqual(held("download"), ["notes.txt"]);
+  assert.ok(!fs.existsSync(path.join(root, "clock/app/downloaded.txt")));
+});
+
 test("the main process, the preload and the page share a clipboard, which is not the person's", () => {
   assert.deepEqual(held("copy"), ["text: Selected", "text: from the main process"]);
   has(seen("reach", "clock")[1], "pasted from the main process");
