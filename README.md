@@ -95,6 +95,10 @@ The checker is tested against itself: a missing button, a missing hairline, a wr
 
 Ask `unhusk scan`, and read Rune's own [ELECTRON.md](https://github.com/anomalyco/rune/blob/dev/ELECTRON.md). Rune is new and changes often. A small utility is a good first try. A large app is weeks of work, and unhusk does not make that smaller.
 
+## Contributing
+
+The [open issues](https://github.com/fatihuzuntas/unhusk/issues) say what to do, where, and when it is done. Take one, alone or with a coding agent: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 [MIT](LICENSE) © [Fatih Uzuntaş](https://fatihuzuntas.me). The examples carry other people's work under their own terms: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

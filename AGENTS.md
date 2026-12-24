@@ -6,5 +6,6 @@
 - Never edit files under a `recording/` folder. `unhusk record` writes them and `lock.json` guards them.
 - `src/rune-map.json` states its source commit. Change an entry only together with what that commit's ELECTRON.md says.
 - User-facing text: short, plain, says what to do next.
+- One pull request per issue, with `Fixes #N` in it. Say what you ran and on which system.
 
 To use unhusk on an app, read [skills/unhusk/SKILL.md](skills/unhusk/SKILL.md).
