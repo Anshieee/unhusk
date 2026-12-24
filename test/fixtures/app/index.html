@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>body { font: 14px Helvetica; margin: 12px } p { margin: 4px 0 }</style>
+<input id="field"><p id="keys">none</p><p id="answer">Waiting</p><p id="motion"></p>
+<button id="ask">Ask</button> <button id="reach">Reach</button> <button id="throw">Throw</button>
+<div style="display: contents">Without a box</div>
+<div style="visibility: hidden">Hidden<span style="visibility: visible"> but not this</span></div>
+<div lang="tr" style="text-transform: uppercase">izin</div>
+<div style="opacity: 0">Clear</div>
+<x-card><span>Slotted</span></x-card>
+<script>
+  const keys = [], $ = (id) => document.getElementById(id);
+  $("field").addEventListener("keydown", (e) => { keys.push(e.code); $("keys").textContent = keys.join(" "); });
+  $("motion").textContent = matchMedia("(prefers-reduced-motion: reduce)").matches ? "Still" : "Moving";
+  $("ask").onclick = async () => ($("answer").textContent = await api.slow());
+  $("reach").onclick = () => api.reach();
+  $("throw").onclick = () => { throw new Error("broken on purpose"); };
+  customElements.define("x-card", class extends HTMLElement {
+    connectedCallback() {
+      this.attachShadow({ mode: "open" }).innerHTML = '<button class="inside">In the shadow</button> <slot></slot>';
+      this.shadowRoot.querySelector("button").onclick = (e) => (e.target.textContent = "Pressed");
+    }
+  });
+</script>
