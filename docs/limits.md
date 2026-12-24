@@ -27,11 +27,12 @@ A green check means: on the screens you recorded, the port shows the same words 
 
 - One window at a time. If the app opens several, choose one with `window.match`. An app that uses `BaseWindow` instead of `BrowserWindow` cannot be recorded.
 - A menu bar app whose window comes from a click on the tray icon works if the window opens on `click`. Otherwise point `page` at the window's HTML file, and note that the main process does not run then.
-- Drag and drop, right clicks, scrolling, key combinations and file dialogs have no step yet. Neither has the menu of a `<select>`, which belongs to the system: go to it with `press Tab` and type the first letters of the option.
+- Drag and drop, right clicks, scrolling, key combinations and file dialogs have no step yet. Neither have the panels that belong to the system: the menu of a `<select>`, and the pickers for a date or a colour. A step that would open one is refused. Go to the field with `press Tab` and type the date, or the first letters of the option.
 - The recording is not a sandbox. An app that deletes files or calls a server does so while it is recorded.
-- The main process, web workers, `<webview>`, WebGL, video and frames from another site keep the real clock. An app that counts time in its main process does not get further during a `wait`.
-- What a timer asks of the main process during a `wait` is answered when the wait is over.
+- The main process, web workers, `<webview>`, video and frames from another site keep the real clock. A long `wait` gives them about a second of it, so an app that counts time in its main process hardly gets further.
+- What the app picks at random is different in each recording.
 - While it is recorded, `app.isPackaged` is false. An app that loads its page from a development server because of that needs the server.
+- Camera, microphone, screen recording and the like are refused, as if the person had said no.
 - Rune has no flag for the time of day. `check` gives the port the recording's time zone in `TZ` and the moment it starts from in `UNHUSK_CLOCK`, such as `2026-01-01T12:00:00Z`. A port that shows a date or a time has to begin there when that variable is set, or it shows today's.
 - Electron 30 is the oldest that works. On Linux, 42 and older also need `xvfb`.
 - Native modules must match the Electron version you record with.

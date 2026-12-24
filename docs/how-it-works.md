@@ -7,10 +7,11 @@ unhusk runs the original once, writes down what it showed, and then holds the po
 `unhusk record` starts Electron with its own entry file (`src/recorder/main.mjs`), which then loads your app's real main process. It loads the `main` file of `package.json` directly, not `npm start`. Your preload scripts, IPC, file access and network requests run as they always do. What changes:
 
 - **No window appears.** Every window starts hidden and stays hidden, so nothing takes the keyboard from you while you work on. The app is told that its windows are on screen. Tray icons stay out of the menu bar. On Linux the windows are drawn to a screen that exists only in memory: Electron 43 and later bring their own, older ones need `xvfb`.
-- **Time is fake.** In the page, its frames and its preload script, `Date`, timers and animation frames follow one clock that moves only when a step says so. `wait 25m` takes a moment. A page that opens later goes on from there. CSS animations are taken to their end before each picture. The main process keeps the real clock. Before the fake one moves on, unhusk waits up to three seconds for replies to `ipcRenderer.invoke` and for network requests, so the same steps give the same recording.
+- **Time is fake.** In the page, its frames and its preload script, `Date`, timers, animation frames and CSS animations follow one clock that moves only when a step says so. `wait 25m` takes a moment. A page that opens later goes on from there. The clock stands still while the page waits for a file, a server, a database or an answer to `ipcRenderer.invoke`, up to three seconds for each and ten for a step. So the same steps give the same recording, unless the app picks something at random. The main process keeps the real clock.
+- **Movement is held for the picture.** What moves for up to two seconds is shown at its end, and what never ends at its beginning.
 - **Motion is reduced.** The page is told that the person prefers reduced motion, and so is the port.
 - **Input is real.** Clicks and keys go through Chromium's input system at the element's position. A click on something that is hidden or covered fails, as it would for a person.
-- **Effects are held back.** Opening links, menus and dialogs, notifications, sounds, speech, the clipboard, downloads, the trash, updates, restarting and quitting are written down instead of done, whether the main process, a preload script or a page asks for them. This is not a sandbox: what the app writes to disk itself or sends over the network does happen. `record` prints the hosts it reached, from pages and from the main process.
+- **Effects are held back.** Opening links, menus, dialogs and pickers, notifications, sounds, speech, the clipboard, downloads, the trash, updates, restarting and quitting are written down instead of done, whether the main process, a preload script or a page asks for them. Permissions such as the camera are refused. This is not a sandbox: what the app writes to disk itself or sends over the network does happen. `record` prints the hosts it reached, from pages and from the main process.
 - **The profile is empty.** Each flow starts from a first launch, with its own home folder.
 - **Errors are kept.** What the app throws while it is recorded, in a page or in the main process, is printed and stored.
 
@@ -28,7 +29,7 @@ A text counts as visible, on both sides, when more than a pixel of it is inside 
 
 Every look starts the port again with an empty home folder, in the recording's time zone. If the port draws a picture and then fails, that is an error and not a result.
 
-Every step takes 630 ms on both sides, so fades have ended, and no look falls on the same moment as a one-second timer.
+Every step except `wait` takes 630 ms on both sides, so that fades have ended. The port is looked at 40 ms later than the original, because it draws what a step did a frame or two after it.
 
 A screen is different when any of these is true (the first is exact, the others have limits):
 
