@@ -159,6 +159,37 @@ test("words have to be in the same place and order", () => {
   assert.deepEqual(compareText([t("one two three four", 0, 0, 80, 34)], [t("one two", 0, 0, 80, 17), t("three four", 0, 17, 80, 17)]), same);
 });
 
+/** One line of text in pieces, each with its box. A letter is 8 points wide. */
+const line = (y, ...pieces) => {
+  let x = 0;
+  return pieces.map((p) => {
+    const text = p.trim(), rect = [x + p.indexOf(text) * 8, y, text.length * 8, 17];
+    x += p.length * 8;
+    return { text, rect };
+  });
+};
+const reads = (a, b, same = true) => [[a, b], [b, a]].forEach(([p, q]) => {
+  const { missing, extra } = compareText(p, structuredClone(q));
+  assert.equal(!missing.length && !extra.length, same, JSON.stringify({ p: p.map((t) => t.text), q: q.map((t) => t.text), missing, extra }));
+});
+
+test("a line reads the same however each side cuts it into pieces", () => {
+  // Words that come twice, a full stop of its own, and cuts at different places, also inside a word.
+  for (const [a, b] of [
+    [["Press ", "Enter", " to save or ", "Esc", " to go back to the list."], ["Press Enter to save or Esc to go back to the list."]],
+    [["Your trial ends in ", "3 days", ". After 3 days you pay."], ["Your trial ends in 3 days. After 3 days you pay."]],
+    [["3 /", " 5"], ["3", " / 5"]],
+    [["12:", "12 12:12"], ["12:12 1", "2:12"]],
+  ]) for (const [p, q] of [[a, b], [a, a], [b, b]]) reads(line(0, ...p), line(0, ...q));
+  // The box of a text that goes on in the next line begins at the left, like the line below it.
+  const wrapped = [...line(0, "Press ", "Enter", " to save or "), { text: "Esc", rect: [0, 17, 24, 17] }, { text: "to go back to the list, or to the first one", rect: [0, 17, 200, 34] }];
+  reads(wrapped, wrapped);
+  reads(wrapped, [{ text: "Press Enter to save or Esc to go back to the list, or to the first one", rect: [0, 0, 200, 51] }]);
+  // The same letters in another order are another text.
+  reads(line(0, "+1 555 0100"), line(0, "+1 0", "1", "00 5", "55"), false);
+  reads(line(0, "3", " of ", "5"), line(0, "5", " of ", "3"), false);
+});
+
 test("the port gets the same moments as the original", () => {
   const steps = ["click go", "wait 5s", "type hi", "press Enter", "hover go", "press x"].map(parseStep);
   const { events, looks } = script(steps, { go: { port: "run" } });
