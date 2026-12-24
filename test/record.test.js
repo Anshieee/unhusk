@@ -130,7 +130,11 @@ test("the first page hears once that it is there, and is the first", () => asser
 
 test("time waits for an answer, however long it really takes", () => assert.ok(words(seen("save")[2]).includes("Saved at 12:00:01.000, closed at 12:00:01.400"), words(seen("save")[2]).join("|")));
 
-test("page, preload and frames share one clock", () => assert.ok(words(seen("time")[2]).includes("Page 12:00:05.000, preload 12:00:05 5, frame 5, 12:00:05 PM"), words(seen("time")[2]).join("|")));
+test("page, preload and frames share one clock", () => {
+  // Before Electron 35 a frame keeps the real one: see docs/limits.md.
+  const frame = parseInt(lock.versions.electron) < 35 ? "\\d+" : 5;
+  assert.match(words(seen("time")[2]).join("|"), new RegExp(`Page 12:00:05\\.000, preload 12:00:05 5, frame ${frame}, 12:00:05 PM`));
+});
 
 test("the next page goes on where the one before it was left", () => {
   assert.deepEqual(words(seen("next")[2]), ["Opened at 12:00:10", "0 ticks"]);
