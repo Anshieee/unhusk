@@ -2,13 +2,13 @@
 
 A green check means: on the screens you recorded, the port shows the same words and nearly the same pixels. That is a lot less than "the port is finished".
 
-**It only knows your flows.** A screen you did not record is a screen nobody compared. `record` lists the functions no flow ran, and `check` lists the targets you never used. Read both. In a minified file nobody can tell which functions are the app's own, so `record` only names the file.
+**It only knows your flows.** A screen you did not record is a screen nobody compared. `record` lists the functions no flow ran, and `check` lists the targets you never used. Read both. In a minified file nobody can tell which functions are the app's own, so `record` only names the file. It does not look into code that runs in a worker, and does not say so.
 
 **It does not look at these at all:**
 
 - the tray icon, menus, global shortcuts, window moving, resizing and focus
-- the blinking caret, and the red line under a word that the system does not know
-- some words, of which only the pixels are compared: placeholders, the numbers of a list, CSS counters, the file name in a file input, icon fonts, and text inside frames, `<webview>`, `<canvas>` and closed shadow roots. One wrong digit or letter in small text often passes that way, so read these yourself. If the port draws one of them as text, `check` says that it shows extra words. Accept that screen
+- the blinking caret
+- some words, of which only the pixels are compared: placeholders, what a week field and an empty date or time field say, the dots of a password, the rows of a list box, the numbers of a list, CSS counters, the quotes of `<q>`, the button and the file name of a file input, a `<details>` without a summary, the text in place of a picture that did not load, icon fonts, and text inside frames, `<webview>`, `<canvas>` and closed shadow roots. One wrong digit or letter in small text often passes that way, so read these yourself. If the port draws one of them as text, `check` says that it shows extra words. Accept that screen
 - whether a link, a dialog, a sound or a notification really happens in the port. It tells you that the original did it, so that you can try it
 - animations while they move
 - screen readers, keyboard-only use, high contrast
@@ -29,9 +29,10 @@ A green check means: on the screens you recorded, the port shows the same words 
 - One window at a time: the first that the app shows, or the one that `window.match` names. When it closes, as after signing in, the recording goes on in the next one. `record` names the other windows that the app shows. An app that uses `BaseWindow` instead of `BrowserWindow` cannot be recorded. Pages that an app lays over its window with a `WebContentsView` or a `BrowserView` are in no picture, and `record` names them.
 - When an app shows no window, its tray icon is clicked once. A menu bar app whose window opens on `click` works that way. Otherwise point `page` at the window's HTML file, and note that the main process does not run then.
 - Drag and drop, right clicks, scrolling, key combinations and file dialogs have no step yet. Neither have the panels that belong to the system: the menu of a `<select>`, and the pickers for a date or a colour. A step that would open one is refused. Go to the field with `press Tab` and type the date, or the first letters of the option.
-- The recording is not a sandbox. An app that deletes files or calls a server does so while it is recorded.
-- The main process, web workers, video and frames that are sandboxed or from another site keep the real clock. Before Electron 35, all frames do. A long `wait` gives them about a second of it, so an app that counts time in its main process hardly gets further.
-- What the app picks at random is different in each recording. So is a GIF that comes into the page after an SVG drawing that moves by itself.
+- The recording is not a sandbox. An app that deletes files, starts a program or calls a server does so while it is recorded. What a page asks for in a frame that is sandboxed or from another site, such as a notification, is not held back.
+- The main process, web workers, video and frames that are sandboxed or from another site keep the real clock. Before Electron 35, all frames do. A long `wait` gives them a few seconds of it, so an app that counts time in its main process hardly gets further.
+- What the app picks at random is different in each recording. So is what it hears over a WebSocket, and a GIF that comes into the page after an SVG drawing that moves by itself.
+- The red line under a word that the system does not know is left out of the recording, as it depends on the system's languages. A port that draws one is different there. Accept that screen.
 - While it is recorded, `app.isPackaged` is false. An app that loads its page from a development server because of that needs the server.
 - Camera, microphone, screen recording and the like are refused, as if the person had said no.
 - Rune has no flag for the time of day. `check` gives the port the recording's time zone in `TZ` and the moment it starts from in `UNHUSK_CLOCK`, such as `2026-01-01T12:00:00Z`. A port that shows a date or a time has to begin there when that variable is set, or it shows today's.
