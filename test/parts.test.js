@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { size } from "../src/measure.js";
+import { packages, size } from "../src/measure.js";
 import { comparePixels, compareText } from "../src/diff.js";
 import { LIMITS, loadPlan, parseStep, slug } from "../src/plan.js";
 import { decode, encode } from "../src/png.js";
@@ -131,7 +131,22 @@ test("size counts every file once and leaves out what is skipped", () => {
   for (const [f, n] of [["one", 1000], ["a/two", 200], ["a/b/three", 30]]) fs.writeFileSync(path.join(dir, f), Buffer.alloc(n));
   assert.equal(size([dir]).bytes, 1230);
   assert.equal(size([path.join(dir, "one")]).bytes, 1000);
-  assert.equal(size([dir], new Set([path.join(dir, "a/b")])).bytes, 1200);
+  assert.equal(size([dir], (p) => p === path.join(dir, "a/b")).bytes, 1200);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test("only the packages that ship are weighed, wherever npm put them", { skip: process.platform === "win32" }, () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"))), at = (...p) => path.join(dir, "node_modules", ...p);
+  const put = (folder, p) => (fs.mkdirSync(folder, { recursive: true }), fs.writeFileSync(path.join(folder, "package.json"), JSON.stringify(p)));
+  put(dir, { dependencies: { a: "1", electron: "45", gone: "1" }, devDependencies: { vite: "8" } });
+  put(at("a"), { dependencies: { b: "1", c: "1" } });
+  put(at("a/node_modules/b"), { dependencies: { a: "1" } });
+  for (const p of ["b", "vite", "electron"]) put(at(p), {});
+  // pnpm keeps a package elsewhere and links to it.
+  put(at(".pnpm/c/node_modules/c"), { optionalDependencies: { d: "1" } });
+  put(at(".pnpm/c/node_modules/d"), {});
+  fs.symlinkSync(".pnpm/c/node_modules/c", at("c"));
+  assert.deepEqual(packages(dir).sort(), [at(".pnpm/c/node_modules/c"), at(".pnpm/c/node_modules/d"), at("a"), at("a/node_modules/b")]);
   fs.rmSync(dir, { recursive: true });
 });
 

@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { findElectron, openResults } from "./record.js";
-import { Problem, bold, dim, finallyDo, table, writeJson, yellow } from "./util.js";
+import { Problem, bold, dim, finallyDo, readJson, table, writeJson, yellow } from "./util.js";
 
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const run = (cmd, args) => {
@@ -19,16 +19,35 @@ const run = (cmd, args) => {
 const median = (v) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)];
 const MB = 1e6;
 
-export function size(paths, skip = new Set()) {
+/** The size of files and folders, without what `skip(path)` names. */
+export function size(paths, skip = () => false) {
   let bytes = 0, zipped = 0;
   const one = (p) => {
     const s = fs.lstatSync(p);
     if (s.isDirectory()) {
-      for (const n of fs.readdirSync(p)) if (!skip.has(path.join(p, n))) one(path.join(p, n));
+      for (const n of fs.readdirSync(p)) if (!skip(path.join(p, n))) one(path.join(p, n));
     } else if (s.isFile()) (bytes += s.size), (zipped += zlib.deflateRawSync(fs.readFileSync(p)).length);
   };
   paths.forEach(one);
   return { bytes, zipped };
+}
+
+/** The folders of the packages that ship with the app: those in "dependencies" and what they need, wherever npm put them. */
+export function packages(app) {
+  const found = new Set();
+  const add = (dir) => {
+    const file = path.join(dir, "package.json"), p = fs.existsSync(file) ? readJson(file) : {};
+    for (const name of Object.keys({ ...p.dependencies, ...p.optionalDependencies })) {
+      let from = dir;
+      while (from !== path.dirname(from) && !fs.existsSync(path.join(from, "node_modules", name))) from = path.dirname(from);
+      const at = path.join(from, "node_modules", name);
+      if (name === "electron" || !fs.existsSync(at) || found.has(fs.realpathSync(at))) continue;
+      found.add(fs.realpathSync(at));
+      add(fs.realpathSync(at));
+    }
+  };
+  add(app);
+  return [...found];
 }
 
 const startable = (file) => {
@@ -78,8 +97,9 @@ export async function measure(plan, { runs = 10, sizeOnly = false }, log) {
   const bundle = /^(.*?\.app)\//.exec(electron)?.[1] ?? path.dirname(electron);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-")), profile = path.join(tmp, "profile");
   const drop = finallyDo(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));
+  const left = [...[".git", "target"].map((d) => path.join(plan.app, d)), plan.recording, plan.results, plan.accepted];
   const sides = [
-    { side: "electron", cmd: [electron, `--user-data-dir=${profile}`, plan.measure?.electron ?? plan.app], files: [bundle, plan.app], skip: new Set([...["node_modules/electron", "node_modules/.cache", ".git", "target"].map((d) => path.join(plan.app, d)), plan.recording, plan.results]) },
+    { side: "electron", cmd: [electron, `--user-data-dir=${profile}`, plan.measure?.electron ?? plan.app], files: [bundle, plan.app, ...packages(plan.app)], skip: (p) => path.basename(p) === "node_modules" || left.includes(p) },
     { side: "port", cmd: [plan.port.release, ...plan.port.args, ...(plan.measure?.port ?? [])], files: [plan.port.release] },
   ];
   if (!sizeOnly) for (const { cmd: [program] } of sides) if (!startable(program)) throw new Problem(`${program} is not a program that can be started`);
