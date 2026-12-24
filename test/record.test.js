@@ -166,6 +166,16 @@ const has = (look, ...all) => all.forEach((x) => assert.ok(words(look).includes(
 
 test("a window that no one sees is not the one to record", () => has(seen("ask", "helpers")[0], "Add"));
 
+test("another window and a <webview> live on the clock of the page they work for", () => {
+  const looks = seen("ask", "helpers");
+  has(looks[0], "Ready", "No sum");
+  has(looks[1], "The sum is 6", "No news");
+  has(looks[2], "5 minutes at 12:05:00");
+  has(looks[3], "200 wide, 5 minutes");
+  const { width, data } = decode(fs.readFileSync(path.join(root, "helpers/recording/ask/3.png"))), at = (150 * 2 * width + 100 * 2) * 4;
+  assert.deepEqual([...data.subarray(at, at + 3)], [255, 204, 0]);
+});
+
 test("a page that opens by itself opens when it was asked to, with no frame in it either", () => assert.deepEqual(words(seen("leave", "clock")[2]), ["Opened at 12:00:02", "8 seconds"]));
 
 test("the clock waits for every answer, so what asks again and again does so on time", () => {

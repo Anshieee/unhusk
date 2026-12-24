@@ -286,10 +286,12 @@
     /** Whether something was not waited for any longer since this was last asked. */
     late: () => ((patience = 10000), [late, (late = false)][0]),
     time: () => now,
-    /** Sets the time without letting it pass. */
+    /** Whether the clock stands still because an answer is still to come. */
+    waits: () => asked.size > 0,
+    /** Sets the time without letting it pass. It never goes back. */
     start(time) {
-      for (const t of timers.values()) t.at += time - now;
-      return (now = time);
+      for (const t of timers.values()) t.at += Math.max(0, time - now);
+      return (now = Math.max(now, time));
     },
     /** A preload can talk to the main process: it knows the time a page before this one was left at. */
     join(side) {

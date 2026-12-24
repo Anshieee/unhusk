@@ -41,6 +41,8 @@ const PANELS = [
 /** What was seen of all pages and of the main process. */
 export const seen = { hosts: new Set(), thrown: [], reach: [] };
 let now = 0; // Milliseconds the app has lived on the fake clock.
+/** Every page that the app has open: windows, the views in them, and what a <webview> shows. */
+const pages = new Set();
 
 /** Puts the clock into every preload, before the app's own. `job` is the recording's settings. */
 export function prepareAll(job) {
@@ -50,7 +52,10 @@ export function prepareAll(job) {
     e.returnValue = board.get();
   });
   // A page that is left says when, so that the next one goes on from there.
-  ipcMain.on("unhusk-time", (e, left = 0) => (e.returnValue = now = Math.max(now, left)));
+  ipcMain.on("unhusk-time", (e, left = 0) => {
+    if (![...pages].some((p) => p.wc === e.sender && p.follows)) now = Math.max(now, left);
+    e.returnValue = now;
+  });
   const preload = path.join(job.profile, "..", "preload.cjs");
   fs.writeFileSync(preload, `const electron = require("electron"), { ipcRenderer } = electron;
 const note = (kind, detail) => ipcRenderer.send("unhusk-note", kind, detail);
@@ -74,7 +79,9 @@ ipcRenderer.invoke = (...a) => globalThis.__unhusk.during(invoke.apply(ipcRender
 
 export class Page {
   constructor(wc, job, quit) {
-    Object.assign(this, { wc, job, open: new Set(), frames: new Set() });
+    Object.assign(this, { wc, job, open: new Set(), frames: new Set(), preparing: true });
+    pages.add(this);
+    wc.once("destroyed", () => pages.delete(this));
     this.begin();
     wc.setAudioMuted(true);
     // A moving picture would be caught at another moment each time.
@@ -82,7 +89,7 @@ export class Page {
     wc.on("did-fail-load", (_e, code, why, url, main) => main && code !== -3 && quit(1, { error: `the window could not load ${url}: ${why}. If the app needs a development server or a build step, run that first` }));
     wc.on("render-process-gone", (_e, d) => d.reason !== "clean-exit" && quit(1, { error: `the page crashed: ${d.reason}` }));
     const load = wc.loadURL.bind(wc);
-    this.ready = this.prepare(load);
+    this.ready = this.prepare(load).finally(() => (this.preparing = false));
     wc.loadURL = async (...a) => {
       await this.ready;
       return load(...a);
@@ -127,7 +134,7 @@ export class Page {
     for (const m of preloads) wc[m] = () => (m === "_getPreloadPaths" ? [] : null);
     await new Promise((done) => {
       wc.emit = function (name, ...a) {
-        if (!/^(did-|dom-ready|page-title)/.test(name)) return emit.call(this, name, ...a);
+        if (!/^(did-(?!attach)|dom-ready|page-title)/.test(name)) return emit.call(this, name, ...a);
         if (name === "did-stop-loading") done();
         return false;
       };
@@ -181,7 +188,9 @@ export class Page {
     await this.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
     await this.cdp("Emulation.setLocaleOverride", { locale: job.locale }).catch(() => {});
     await this.cdp("Emulation.setTimezoneOverride", { timezoneId: job.timezone });
-    await this.cdp("Emulation.setDeviceMetricsOverride", { width: job.width, height: job.height, deviceScaleFactor: job.scale, mobile: false });
+    // A <webview> is as large as its place on the page around it.
+    const [width, height] = wc.getType() === "webview" ? [0, 0] : [job.width, job.height];
+    await this.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: job.scale, mobile: false });
     primed = true;
   }
 
@@ -204,19 +213,52 @@ export class Page {
   async clock(call, inFrames = () => call) {
     let time;
     try {
-      time = await this.js(`__unhusk.${call}`);
+      const asked = this.js(`__unhusk.${call}`);
+      await this.help(asked);
+      time = await asked;
     } catch (e) {
       if (GONE.test(e.message)) return;
       throw e;
     }
     now = Math.max(now, time);
-    for (const id of [...this.frames]) await this.js(`globalThis.__unhusk?.${inFrames(time)}`, id).catch(() => {});
+    await this.inFrames(inFrames(time));
+    await Promise.all(this.others().map((p) => p.follow(inFrames(time))));
     return time;
+  }
+
+  async inFrames(call) {
+    for (const id of [...this.frames]) await this.js(`globalThis.__unhusk?.${call}`, id).catch(() => {});
+  }
+
+  /** The other pages of the app. Their clocks follow this one's. */
+  others() {
+    return [...pages].filter((p) => p !== this && !p.wc.isDestroyed());
+  }
+
+  async follow(call) {
+    this.follows = true;
+    await this.js(`globalThis.__unhusk?.${call}`).catch(() => {});
+    await this.inFrames(call);
+  }
+
+  /**
+   * The clock stands still while this page waits for an answer. When that comes from another window,
+   * it may take a timer there. So the others go on meanwhile, as fast as real time.
+   */
+  async help(asked) {
+    if (!this.others().length) return;
+    let over = false;
+    const end = asked.then(() => (over = true), () => (over = true));
+    for (;;) {
+      await Promise.race([end, nap(50)]);
+      if (over) return;
+      if (await this.js("__unhusk.waits()").catch(() => false)) await Promise.race([end, Promise.all(this.others().map((p) => p.follow("advance(__unhusk.time() + 50, 50)")))]);
+    }
   }
 
   /** Something is on its way that the page's clock does not know of: a picture, a script, another page. */
   busy() {
-    return this.open.size > 0 || this.wc.isLoadingMainFrame();
+    return this.preparing || this.open.size > 0 || this.wc.isLoadingMainFrame();
   }
 
   /**
@@ -227,13 +269,13 @@ export class Page {
     let any = false;
     for (let quiet = 0, from = Date.now(); quiet < 3 || Date.now() - from < least; ) {
       await nap(10);
-      const busy = this.busy(), there = (await this.clock("flush()")) !== undefined;
+      const busy = [this, ...this.others()].some((p) => p.busy()), there = (await this.clock("flush()")) !== undefined;
       quiet = there && !busy ? quiet + 1 : 0;
       any ||= !quiet;
       if (quiet || --this.patience > 0) continue;
       // Something that never ends, such as an event stream. It is not waited for again.
       this.late = true;
-      this.open.clear();
+      for (const p of pages) p.open.clear();
       break;
     }
     return any;
