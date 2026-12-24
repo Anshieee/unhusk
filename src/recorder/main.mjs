@@ -95,20 +95,23 @@ app.on("web-contents-created", (_e, wc) => {
 });
 
 const address = (win) => win.webContents.getURL();
+const loads = (win) => win.webContents.isLoading() || pages.get(win.webContents)?.preparing;
 /** The window to record: the first one that has loaded its page and is shown. `match` is a part of its address. */
 async function findWindow(match) {
-  let hidden = 0; // Tenths of a second since one is there that the app keeps hidden.
+  let quiet = 0; // Tenths of a second in which nothing loads, while the app keeps its window hidden.
   const open = () => windows.filter((w) => !/^(about:blank)?$/.test(address(w)));
   const right = () => open().filter((w) => !match || address(w).includes(match));
   for (let i = 0; i < job.patience * 10; i++) {
     if (i === 20 && !windows.length) for (const t of trays) t.emit("click", {}, t.getBounds(), { x: 0, y: 0 });
-    const loaded = right().filter((w) => !w.webContents.isLoading());
+    const loaded = right().filter((w) => !loads(w)), shown = loaded.find((w) => w.isVisible());
+    if (shown) return shown;
     // One that no one sees may only work for another, which opens in a moment.
-    const win = loaded.find((w) => w.isVisible()) ?? (loaded.length && ++hidden > 5 ? loaded[0] : null);
-    if (win) return win;
+    quiet = loaded.length && !windows.some(loads) ? quiet + 1 : 0;
+    if (quiet > 10) return loaded[0];
     await nap(100);
   }
-  if (right().length) return right()[0]; // Something on its page never ends.
+  const some = right();
+  if (some.length) return some.find((w) => w.isVisible()) ?? some[0]; // Something on its page never ends.
   const others = open().map(address);
   if (others.length) throw new Error(`no window's address contains "${match}", which is window.match in unhusk.json. The app opened: ${others.join(", ")}`);
   throw new Error(`the app opened no window within ${job.patience} s${trays.size ? ", also not after a click on its tray icon" : ""}. If its window needs more than that, set "page" in unhusk.json to the window's HTML file. It is then recorded without the main process`);

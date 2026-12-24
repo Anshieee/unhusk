@@ -1,5 +1,5 @@
 // The page has helpers: a window that no one sees, which is there first, a <webview>, and a view over it.
-const { app, BrowserWindow, ipcMain, WebContentsView } = require("electron");
+const { app, BrowserWindow, ipcMain, session, WebContentsView } = require("electron");
 const path = require("node:path");
 
 app.whenReady().then(async () => {
@@ -9,6 +9,9 @@ app.whenReady().then(async () => {
     ipcMain.once("sum", (_e, sum) => done(sum));
     worker.webContents.send("sum", list);
   }));
+  // The window to record takes its time: first until it is there, and then to load.
+  await new Promise((done) => setTimeout(done, 700));
+  session.defaultSession.webRequest.onBeforeRequest((d, go) => setTimeout(go, d.url.endsWith("/index.html") ? 1200 : 0, {}));
   const win = new BrowserWindow({ webPreferences: { preload: path.join(__dirname, "preload.js"), webviewTag: true } });
   ipcMain.on("state", (_e, text) => win.webContents.send("state", text));
   win.loadFile("index.html");
