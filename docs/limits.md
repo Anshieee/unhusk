@@ -26,7 +26,7 @@ A green check means: on the screens you recorded, the port shows the same words 
 
 **It cannot record every app.** Known gaps in 0.1:
 
-- One window at a time: the first that the app shows, or the one that `window.match` names. An app that uses `BaseWindow` instead of `BrowserWindow` cannot be recorded.
+- One window at a time: the first that the app shows, or the one that `window.match` names. An app that uses `BaseWindow` instead of `BrowserWindow` cannot be recorded. Pages that an app lays over its window with a `WebContentsView` or a `BrowserView` are in no picture, and `record` names them.
 - A menu bar app whose window comes from a click on the tray icon works if the window opens on `click`. Otherwise point `page` at the window's HTML file, and note that the main process does not run then.
 - Drag and drop, right clicks, scrolling, key combinations and file dialogs have no step yet. Neither have the panels that belong to the system: the menu of a `<select>`, and the pickers for a date or a colour. A step that would open one is refused. Go to the field with `press Tab` and type the date, or the first letters of the option.
 - The recording is not a sandbox. An app that deletes files or calls a server does so while it is recorded.

@@ -93,7 +93,14 @@ async function run() {
   if (job.list && width && height) await page.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: job.scale, mobile: false });
   // Many apps send their page something once it is there.
   await page.arrive(ACTION_MS);
-  const out = [await page.observe(job.shots && path.join(job.shots, "0.png"), 8)];
+  /** Pages that the app lays over its window's own. No picture has them. */
+  const views = new Set();
+  const look = async (...a) => {
+    const shown = await page.observe(...a);
+    for (const v of win.contentView?.children ?? []) if (v.webContents && v.webContents !== win.webContents) views.add(v.webContents.getURL());
+    return shown;
+  };
+  const out = [await look(job.shots && path.join(job.shots, "0.png"), 8)];
   if (job.list)
     return quit(0, {
       done: await page.js(`[...document.querySelectorAll("a,button,input,textarea,select,summary,[role=button],[role=tab],[role=checkbox],[role=menuitem],[onclick],[tabindex]")].filter((e) => e.checkVisibility()).map((e) => ({ tag: e.tagName.toLowerCase(), types: e.matches("textarea, input:not([type=button], [type=submit], [type=reset], [type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=image])"), id: e.id, label: (e.getAttribute("aria-label") || e.title || e.innerText || e.placeholder || e.name || "").replace(/[\\uE000-\\uF8FF]/g, "").replace(/\\s+/g, " ").trim(), path: (function p(e) { if (e.id) return "#" + CSS.escape(e.id); const q = e.parentElement; if (!q) return e.tagName.toLowerCase(); const n = [...q.children].filter((c) => c.tagName === e.tagName); return p(q) + " > " + e.tagName.toLowerCase() + (n.length > 1 ? ":nth-of-type(" + (n.indexOf(e) + 1) + ")" : ""); })(e) }))`),
@@ -103,7 +110,7 @@ async function run() {
     doing = `step ${i + 1} (${step.raw})`;
     try {
       await page.act(step);
-      out.push(await page.observe(path.join(job.shots, `${i + 1}.png`)));
+      out.push(await look(path.join(job.shots, `${i + 1}.png`)));
       for (const r of seen.reach) r.take();
     } catch (e) {
       throw new Error(`${doing}: ${e.message}`);
@@ -120,7 +127,7 @@ async function run() {
     for (const f of r.minified) minified.add(f);
     for (const o of r.elsewhere) elsewhere.add(o);
   }
-  quit(0, { done: true, reach, minified: [...minified], elsewhere: [...elsewhere], hosts: [...seen.hosts].filter(Boolean).sort(), versions: { electron: process.versions.electron, chrome: process.versions.chrome } });
+  quit(0, { done: true, reach, minified: [...minified], elsewhere: [...elsewhere], views: [...views].map((url) => short("", url)), hosts: [...seen.hosts].filter(Boolean).sort(), versions: { electron: process.versions.electron, chrome: process.versions.chrome } });
 }
 
 setTimeout(() => quit(1, { error: `${doing} was not over after ${job.timeout / 1000} s` }), job.timeout);
