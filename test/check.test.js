@@ -1,5 +1,7 @@
 // The checker's own exam: every planted fault must be caught, and a faithful port must pass.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -55,6 +57,18 @@ for (const fault of ["missing button", "wrong colour", "moved 4 pt", "missing ti
     assert.equal(r.verdict, "different");
     if (fault !== "does not react") assert.equal(r.looks.filter((l) => l.state === "same").length, 0);
   });
+
+test("the command says by its exit code whether something differs, and names what it never looks at", async () => {
+  const p = project();
+  for (const [fault, code, says] of [["none", 0, /No unexpected difference, 10 the same/], ["wrong word", 1, /10 different, 0 the same/]]) {
+    p.edit((x) => (x.port.args = ["--fault", fault]));
+    const c = spawn(process.execPath, [path.join(root, "bin/unhusk.js"), "check", "-C", p.dir]), closed = once(c, "close");
+    const said = (await c.stdout.toArray()).join("");
+    assert.equal((await closed)[0], code);
+    assert.match(said, says);
+    assert.match(said, /\nNever checked by unhusk: the tray icon, .*; screens that no flow opened\.\n/);
+  }
+});
 
 test("a port that crashes is an error, not a pass", async () => {
   await assert.rejects(run(project(), "crash"), /did not draw/);

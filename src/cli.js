@@ -8,7 +8,7 @@ import { Problem, bold, dim, green, plural, red, table, yellow } from "./util.js
 const HELP = `unhusk: record an Electron app, then check and measure its Rune port.
 
   unhusk scan [APP]              list the Electron APIs an app uses and what Rune has for each
-  unhusk init APP                write unhusk.json for an app (--force: again)
+  unhusk init APP                write unhusk.json for an app (--force: look again)
   unhusk record                  run the Electron app and record every flow
   unhusk check                   run the same flows on the port and compare
   unhusk accept ID --reason "…"  keep a difference on purpose
@@ -67,6 +67,8 @@ export async function main(argv) {
           if (r.errors.length) log(yellow(`The original threw ${plural(r.errors.length, "error")} while it was recorded. See recording/lock.json.`));
           if (r.effects.length) log(yellow(`Not checked in the port: ${[...new Set(r.effects.map((e) => e.kind))].join(", ")}. Try these by hand.`));
           if (r.unused.length) log(yellow(`Never used in a flow: ${r.unused.join(", ")}`));
+          const { NEVER } = await import("./report.js");
+          log(dim(`Never checked by unhusk: ${NEVER.map((x) => x[0].toLowerCase() + x.slice(1)).join("; ")}.`));
         }
         return r.verdict === "same" ? 0 : 1;
       }

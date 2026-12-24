@@ -15,6 +15,7 @@ export const NEVER = [
   "Animations while they move",
   "Screen readers and keyboard-only use",
   "Other systems than the one it ran on",
+  "Screens that no flow opened",
 ];
 
 const WORD = { same: "Same", accepted: "Kept", different: "Different" };
