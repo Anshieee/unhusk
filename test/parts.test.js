@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { size } from "../src/measure.js";
+import { comparePixels, compareText } from "../src/diff.js";
+import { loadPlan, parseStep, slug } from "../src/plan.js";
+import { decode, encode } from "../src/png.js";
+import { script, visible } from "../src/port.js";
+import { scan } from "../src/scan.js";
+
+const canvas = (w, h, rgb = [255, 255, 255]) => ({ width: w, height: h, data: Buffer.from(Array.from({ length: w * h }, () => [...rgb, 255]).flat()) });
+const rect = (img, x, y, w, h, rgb) => {
+  for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) img.data.set(rgb, (j * img.width + i) * 4);
+  return img;
+};
+
+test("steps", () => {
+  assert.deepEqual(parseStep("click start"), { raw: "click start", do: "click", target: "start", ms: 630 });
+  assert.equal(parseStep("type two  words ").text, "two  words ");
+  assert.equal(parseStep("wait 1.5m").ms, 90000);
+  assert.equal(parseStep("press Enter").key, "Enter");
+  for (const bad of ["clik start", "click", "wait 5", "wait soon", "press", 4]) assert.throws(() => parseStep(bad), /step/);
+  for (const bad of ["press Ctrl+S", "press F5"]) assert.throws(() => parseStep(bad), /not supported yet/);
+  assert.equal(slug("Resume at 24:05!"), "resume-at-24-05");
+});
+
+test("a plan with a mistake says which", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
+  const file = path.join(dir, "unhusk.json");
+  const load = (p) => (fs.writeFileSync(file, typeof p === "string" ? p : JSON.stringify(p)), loadPlan(file));
+  assert.throws(() => load("{"), /not valid JSON/);
+  assert.throws(() => load({ flows: { a: [] } }), /needs "app"/);
+  assert.throws(() => load({ app: "." }), /no "flows"/);
+  assert.throws(() => load({ app: ".", flows: { a: ["click x"] } }), /"x", which is not in "targets"/);
+  assert.throws(() => load({ app: ".", flows: { "a b": [], "a-b": [] } }), /same name/);
+  const ok = { app: ".", flows: { a: [] } };
+  assert.throws(() => load({ ...ok, limit: {} }), /"limit", which unhusk does not know/);
+  assert.throws(() => load({ ...ok, limits: { pixels: "1" } }), /must be a number/);
+  assert.throws(() => load({ ...ok, limits: { block: 101 } }), /between 0 and 100/);
+  assert.throws(() => load({ ...ok, window: { scale: 1.5 } }), /scale must be 1, 2 or 3/);
+  const p = load({ app: "app", targets: { go: "#go", x: { electron: ".x", port: "y" } }, flows: { a: ["click go"] } });
+  assert.equal(p.targets.go.port, "go");
+  assert.equal(p.targets.x.port, "y");
+  assert.equal(p.app, path.join(dir, "app"));
+  fs.rmSync(dir, { recursive: true });
+});
+
+test("png there and back", () => {
+  const a = rect(canvas(37, 21, [10, 200, 30]), 3, 4, 9, 8, [255, 0, 128]);
+  const b = decode(encode(a));
+  assert.deepEqual([b.width, b.height], [37, 21]);
+  assert.ok(Buffer.from(b.data).equals(a.data));
+  assert.throws(() => decode(Buffer.from("not a png")));
+});
+
+test("pixels", () => {
+  const page = () => rect(canvas(200, 200), 40, 40, 60, 24, [20, 20, 20]);
+  assert.equal(comparePixels(page(), page(), 2).pixels, 0);
+  // Half a point off is another engine's rounding. Three points off is a mistake.
+  assert.equal(comparePixels(page(), rect(canvas(200, 200), 41, 40, 60, 24, [20, 20, 20]), 2).pixels, 0);
+  assert.ok(comparePixels(page(), rect(canvas(200, 200), 46, 40, 60, 24, [20, 20, 20]), 2).block > 15);
+  // A small thing missing from a large, empty and otherwise equal screen.
+  const big = comparePixels(rect(canvas(1000, 1000), 500, 500, 20, 20, [200, 0, 0]), canvas(1000, 1000), 2);
+  assert.ok(big.pixels < 0.1 && big.block > 30);
+  assert.deepEqual(comparePixels(canvas(4, 4), canvas(4, 5), 1).size, [[4, 4], [4, 5]]);
+});
+
+test("a pattern of other colours is not the same pattern", () => {
+  const board = (a, b) => {
+    const img = canvas(60, 60, a);
+    for (let y = 0; y < 60; y++) for (let x = y % 2; x < 60; x += 2) rect(img, x, y, 1, 1, b);
+    return img;
+  };
+  assert.ok(comparePixels(board([0, 0, 0], [255, 255, 255]), board([255, 0, 0], [0, 255, 255]), 2).pixels > 50);
+});
+
+test("thin and faint things count", () => {
+  const line = comparePixels(rect(canvas(400, 200), 40, 100, 200, 2, [229, 229, 229]), canvas(400, 200), 2);
+  assert.ok(line.block < 15 + 5 && line.line === 100, JSON.stringify(line.line));
+  // A disabled look, 24 steps lighter.
+  assert.ok(comparePixels(rect(canvas(200, 200), 40, 40, 60, 40, [100, 100, 100]), rect(canvas(200, 200), 40, 40, 60, 40, [124, 124, 124]), 2).block > 90);
+});
+
+test("size counts every file once and leaves out what is skipped", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
+  fs.mkdirSync(path.join(dir, "a/b"), { recursive: true });
+  for (const [f, n] of [["one", 1000], ["a/two", 200], ["a/b/three", 30]]) fs.writeFileSync(path.join(dir, f), Buffer.alloc(n));
+  assert.equal(size([dir]).bytes, 1230);
+  assert.equal(size([path.join(dir, "one")]).bytes, 1000);
+  assert.equal(size([dir], new Set([path.join(dir, "a/b")])).bytes, 1200);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test("words", () => {
+  const t = (...a) => a.map((text) => ({ text }));
+  assert.deepEqual(compareText(t("Buy milk", "1 left"), t("Buy", "milk", "1", "left")), { missing: [], extra: [] });
+  assert.deepEqual(compareText(t("a", "a"), t("a", "b")), { missing: ["a"], extra: ["b"] });
+});
+
+test("the port gets the same moments as the original", () => {
+  const steps = ["click go", "wait 5s", "type hi", "press Enter", "hover go", "press x"].map(parseStep);
+  const { events, looks } = script(steps, { go: { port: "run" } });
+  assert.deepEqual(events.map((e) => [e.t, e.type]), [[0, "click"], [5.63, "type"], [6.26, "key"], [6.89, "move"], [7.52, "type"]]);
+  assert.equal(events[0].key, "run");
+  assert.deepEqual(looks, [0.04, 0.67, 5.67, 6.3, 6.93, 7.56, 8.19]);
+});
+
+test("only what is on screen counts as text", () => {
+  const e = (text, rect, more) => ({ text, rect, ...more });
+  const seen = visible({ viewport: [100, 100], elements: [e("in", [0, 0, 9, 9]), e("off", [200, 0, 9, 9]), e("clear", [0, 0, 9, 9], { opacity: 0 }), e("flat", [0, 0, 9, 0]), e("\uE073", [0, 0, 9, 9]), { value: "typed", rect: [0, 0, 9, 9] }] });
+  assert.deepEqual(seen.map((x) => x.text), ["in", "typed"]);
+});
+
+test("scan finds what an app uses", () => {
+  const r = scan(path.join(import.meta.dirname, "../examples/notes/electron"));
+  const names = JSON.stringify(r);
+  for (const n of ["BrowserWindow", "Notification", "shell"]) assert.ok(names.includes(n), n);
+  assert.deepEqual(r.channels.map((c) => [c.name, c.main.length, c.page.length]), [["notes:help", 1, 1], ["notes:read", 1, 1], ["notes:write", 1, 1]]);
+});
