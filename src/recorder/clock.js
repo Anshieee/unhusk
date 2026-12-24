@@ -152,7 +152,12 @@
       for (const [id, since] of asked) if (patience < 0 || at - since > 3000) (late = true), asked.delete(id);
     }
   };
-  globalThis.navigation?.addEventListener("navigate", (e) => (leaving ||= !e.destination.sameDocument && e.downloadRequest == null));
+  globalThis.navigation?.addEventListener("navigate", (e) => {
+    if (leaving || e.destination.sameDocument || e.downloadRequest != null) return;
+    leaving = true;
+    // Which functions ran is forgotten with the page, so the recorder asks now: see page.js.
+    if (!preload) debugger;
+  });
 
   // Shadow roots keep their animations to themselves.
   const roots = new Set([new WeakRef(document)]);

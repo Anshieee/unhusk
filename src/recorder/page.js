@@ -173,6 +173,8 @@ export class Page {
     const reach = await startReach((m, p) => this.cdp(m, p), (m, f) => (heard[m] = f), job.roots);
     seen.reach.push(reach);
     wc.on("did-start-navigation", (d) => d.isMainFrame && !d.isSameDocument && reach.take());
+    // clock.js stops a page that is about to be left. The app's own code may have a "debugger" in it too.
+    heard["Debugger.paused"] = () => reach.take().then(() => this.cdp("Debugger.resume")).catch(() => {});
     await this.cdp("Network.enable");
     await this.cdp("Page.setInterceptFileChooserDialog", { enabled: true });
     await this.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(${CLOCK})(${Date.parse(job.clock)});\n(${INSIDE})();` });
