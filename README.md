@@ -2,7 +2,7 @@
   <img src="docs/assets/logo.svg" width="148" alt="">
 </p>
 <h1 align="center">unhusk</h1>
-<p align="center">Take an app out of Electron. See exactly what changed.</p>
+<p align="center"><b>Electron to Rune: check that your port is still the same app.</b></p>
 <p align="center">
   <a href="https://github.com/fatihuzuntas/unhusk/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/fatihuzuntas/unhusk/ci.yml?style=flat&label=ci&colorA=2b0f2e&colorB=5d9600"></a>
   <a href="https://www.npmjs.com/package/unhusk"><img alt="npm" src="https://img.shields.io/npm/v/unhusk?style=flat&colorA=2b0f2e&colorB=5d9600"></a>
