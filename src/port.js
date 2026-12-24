@@ -59,10 +59,15 @@ export function look(plan, flow, i, dir, signal, patience = 120000) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-home-"));
   // Rune has no flag for the time of day, so a port that shows it can start from this one.
   const env = { ...process.env, ...homeAt(home), TZ: plan.timezone, UNHUSK_CLOCK: plan.clock };
+  let p;
+  const clean = finallyDo(() => {
+    p?.kill("SIGKILL");
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+  });
   return new Promise((resolve, reject) => {
-    const p = execFile(plan.port.check, args, { timeout: patience, killSignal: "SIGKILL", maxBuffer: 1 << 24, cwd: plan.dir, env, signal }, (err, out, log) => {
+    p = execFile(plan.port.check, args, { timeout: patience, killSignal: "SIGKILL", maxBuffer: 1 << 24, cwd: plan.dir, env, signal }, (err, out, log) => {
       clean();
-      if (err?.code === "ENOENT") return reject(new Problem(`the port was not found at ${plan.port.check}. Build it first (a debug build).`));
+      if (err?.syscall) return reject(err);
       if (err?.killed) return reject(new Problem(`the port did not end within ${patience / 1000} s at "${flow.name}" look ${i}`));
       if (!fs.existsSync(`${base}.png`) || !fs.existsSync(`${base}.tree.json`))
         return reject(new Problem(`the port did not draw "${flow.name}" look ${i}. ${/tooling|headless/.test(log) || !log ? "A release build needs Rune's \"tooling\" feature; a debug build has it. " : ""}\n${(log || String(err ?? "")).trim().split("\n").slice(-5).join("\n")}`));
@@ -77,9 +82,11 @@ export function look(plan, flow, i, dir, signal, patience = 120000) {
       fs.rmSync(`${base}.tree.json`);
       fs.rmSync(`${base}.script.json`);
     });
-    const clean = finallyDo(() => {
-      p.kill("SIGKILL");
-      fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 });
-    });
+  }).catch((e) => {
+    clean();
+    // It did not start. Node throws some of these errors and hands over others.
+    if (e.syscall && e.code === "ENOENT") throw new Problem(`the port was not found at ${plan.port.check}. Build it first (a debug build).`);
+    if (e.syscall && !/^(EAGAIN|EMFILE|ENFILE|ENOMEM)$/.test(e.code)) throw new Problem(`${plan.port.check} is not a program that can be started here. "check" in "port" has to name one, such as port/target/debug/NAME`);
+    throw e;
   });
 }

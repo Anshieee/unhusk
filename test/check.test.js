@@ -200,6 +200,17 @@ test("an acceptance needs a reason and ends when the difference changes", async 
   assert.throws(() => accept(p.plan(), "help/0", "x"), /nothing to accept/);
 });
 
+test("a file next to the port's program is not the program", { skip: process.platform === "win32" }, async () => {
+  // Cargo writes such a file for every program. With or without the right to run it, it is none.
+  const p = project(), file = path.join(p.dir, "port.d");
+  fs.writeFileSync(file, "port: src/main.rs");
+  p.edit((x) => (x.port.check = "port.d"));
+  for (const mode of [0o644, 0o755]) {
+    fs.chmodSync(file, mode);
+    if (mode === 0o644 || process.platform === "darwin") await assert.rejects(run(p), /port\.d is not a program that can be started here/);
+  }
+});
+
 test("a port that does not draw at the scale it was asked for is told so", async () => {
   const p = project(), r = await run(p, "ignores --scale");
   assert.equal(r.verdict, "different");
