@@ -15,10 +15,12 @@ app.whenReady().then(() => {
   });
   ipcMain.handle("ask", () => new Promise((r) => setTimeout(r, 5, new Date(2021, 1, 1))));
   ipcMain.on("search", (e) => setTimeout(() => e.reply("told", "found", "5 results"), 200));
+  ipcMain.on("focused", () => BrowserWindow.getFocusedWindow().webContents.send("told", "focused", "has the focus"));
   ipcMain.on("copy", (e) => e.sender.copy());
   ipcMain.on("write", (e) => (clipboard.writeText("from the main process"), (e.returnValue = 0)));
   const win = new BrowserWindow({ width: 400, height: 600, show: false, webPreferences: { preload: path.join(__dirname, "preload.js") } });
   win.webContents.once("did-finish-load", () => setTimeout(() => win.webContents.send("told", "notes", "3 notes"), 150));
+  win.on("show", () => win.webContents.send("told", "shown", "shown"));
   win.once("ready-to-show", () => win.show());
   win.loadURL("app://clock/index.html");
 });

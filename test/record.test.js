@@ -151,6 +151,11 @@ test("what the main process or a worker sends by itself has a moment to arrive",
   has(went, "5 results", "Counted");
 });
 
+test("the app hears that its window is shown, and believes that it has the focus", () => {
+  has(seen("all", "clock")[0], "shown");
+  has(seen("all", "clock")[1], "has the focus");
+});
+
 test("timers fall where they should, between promises, whole milliseconds and those of the preload", () => {
   const [, went, later] = seen("all", "clock");
   has(went, "whole true", "a1a2a3a4a5");

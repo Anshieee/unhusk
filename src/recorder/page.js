@@ -63,7 +63,8 @@ export class Page {
       await this.ready;
       return load(...a);
     };
-    wc.openDevTools = () => {};
+    wc.openDevTools = wc.focus = wc.showDefinitionForSelection = () => {};
+    wc.isFocused = () => true;
     wc.print = () => note("print");
     // These would go to the person's clipboard. The page has the app's own: see inside.js.
     for (const [m, what] of Object.entries({ copy: "copy", cut: "cut", paste: "paste", pasteAndMatchStyle: "paste" })) wc[m] = () => void this.js(`document.execCommand("${what}")`).catch(() => {});

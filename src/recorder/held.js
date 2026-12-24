@@ -37,12 +37,45 @@ class Tray extends EventEmitter {
  * screen is in memory (see record.js), and a window that is hidden or see-through is never drawn.
  */
 export const UNSEEN = { ...(process.platform === "linux" ? { show: true, opacity: 1 } : { show: false, opacity: 0 }), fullscreen: false, kiosk: false, simpleFullscreen: false };
+/** The windows that the app believes to be on screen. The last one has the focus. */
+const front = new Set();
+/** Tells a window what it would hear. An app often begins to listen right after, so it hears of it a moment later. */
+const tell = (win, ...events) => setImmediate(() => win.isDestroyed() || events.forEach((e) => win.emit(e)));
 const hidden = (Window, check) => new Proxy(Window, {
   construct(target, [options], self) {
     check?.();
-    return Reflect.construct(target, [{ ...options, ...UNSEEN }], self);
+    const win = Reflect.construct(target, [{ ...options, ...UNSEEN }], self);
+    options?.show === false ? front.delete(win) : tell(win, "show", "focus");
+    return win;
   },
 });
+
+/** Keeps a window hidden, while the app believes that it is not. */
+function holdWindow(win) {
+  const show = (focus) => () => {
+    const events = [front.has(win) ? "" : "show", focus && [...front].at(-1) !== win ? "focus" : ""].filter(Boolean);
+    front.delete(win);
+    front.add(win);
+    tell(win, ...events);
+  };
+  front.add(win);
+  win.on("closed", () => front.delete(win));
+  if (process.platform !== "linux") win.hide();
+  Object.assign(win, {
+    show: show(true), focus: show(true), restore: show(true), showInactive: show(false),
+    hide: () => front.delete(win) && tell(win, "hide"),
+    isVisible: () => front.has(win),
+    isFocused: () => [...front].at(-1) === win,
+  });
+  for (const m of ["minimize", "maximize", "previewFile"]) win[m] = () => note("window", { message: m === "previewFile" ? "preview" : m });
+  for (const m of ["setFullScreen", "setSimpleFullScreen", "setKiosk"]) win[m] = (on) => on && note("window", { message: "full screen" });
+  for (const m of ["blur", "setOpacity", "moveTop", "moveAbove", "setParentWindow", "setVisibleOnAllWorkspaces", "flashFrame", "showAllTabs", "selectNextTab", "selectPreviousTab", "mergeAllWindows", "moveTabToNewWindow", "toggleTabBar", "addTabbedWindow"]) if (win[m]) win[m] = () => {};
+  // The empty page that the recorder loads first is ready too, but the app's is not (see page.js).
+  const { emit } = win;
+  win.emit = function (name, ...a) {
+    return name === "ready-to-show" && /^(about:blank)?$/.test(win.webContents.getURL()) ? false : emit.call(this, name, ...a);
+  };
+}
 
 /** What Electron exports cannot be replaced, so the app gets a stand-in that differs where it has to. */
 function standIn(quit) {
@@ -105,18 +138,11 @@ export function hold(quit) {
   app.dock?.hide();
   app.setActivationPolicy?.("prohibited");
   if (app.dock) app.dock.show = async () => {};
-  for (const m of ["focus", "show", "setActivationPolicy"]) app[m] = () => {};
-  app.on("browser-window-created", (_e, win) => {
-    for (const m of ["show", "showInactive", "focus", "maximize", "setFullScreen", "setSimpleFullScreen", "setKiosk", "setOpacity", "moveTop", "restore"]) win[m] = () => {};
-    if (process.platform === "linux") win.hide = win.minimize = () => {};
-    else win.hide();
-    win.isVisible = () => true;
-    // The empty page that the recorder loads first is ready too, but the app's is not (see page.js).
-    const { emit } = win;
-    win.emit = function (name, ...a) {
-      return name === "ready-to-show" && /^(about:blank)?$/.test(win.webContents.getURL()) ? false : emit.call(this, name, ...a);
-    };
-  });
+  // Calls that would show something or change this computer, and whose answer no app waits for.
+  for (const m of ["focus", "show", "hide", "setActivationPolicy", "showEmojiPanel", "setLoginItemSettings", "addRecentDocument", "clearRecentDocuments", "setUserActivity", "setJumpList", "setUserTasks"]) if (app[m]) app[m] = () => {};
+  app.on("browser-window-created", (_e, win) => holdWindow(win));
+  electron.BrowserWindow.getFocusedWindow = () => [...front].at(-1) ?? null;
+  electron.webContents.getFocusedWebContents = () => [...front].at(-1)?.webContents ?? null;
 
   const opts = (a) => a.find((x) => x && !(x instanceof electron.BrowserWindow)) ?? {};
   dialog.showMessageBox = async (...a) => (note("message-box", { message: opts(a).message ?? "" }), { response: 0, checkboxChecked: false });

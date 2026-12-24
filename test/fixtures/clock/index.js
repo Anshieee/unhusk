@@ -32,6 +32,7 @@ setInterval(() => attach(performance.now()), 1000);
 async function start() {
   const began = Date.now();
   api.send("search");
+  api.send("focused");
   const worker = new Worker("worker.js");
   worker.onmessage = (e) => say("counted", e.data);
   worker.postMessage(0);
