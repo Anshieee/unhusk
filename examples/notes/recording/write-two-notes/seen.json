@@ -68,6 +68,7 @@
     "font": "400 15px/20px Helvetica, sans-serif",
     "paints": true,
     "path": "#new",
+    "placeholder": "What is next?",
     "radius": "8px",
     "rect": [
      20,
@@ -222,6 +223,7 @@
     "font": "400 15px/20px Helvetica, sans-serif",
     "paints": true,
     "path": "#new",
+    "placeholder": "What is next?",
     "radius": "8px",
     "rect": [
      20,
@@ -539,6 +541,7 @@
     "font": "400 15px/20px Helvetica, sans-serif",
     "paints": true,
     "path": "#new",
+    "placeholder": "What is next?",
     "radius": "8px",
     "rect": [
      20,
@@ -940,6 +943,7 @@
     "font": "400 15px/20px Helvetica, sans-serif",
     "paints": true,
     "path": "#new",
+    "placeholder": "What is next?",
     "radius": "8px",
     "rect": [
      20,
@@ -1178,6 +1182,7 @@
     "font": "400 15px/20px Helvetica, sans-serif",
     "paints": true,
     "path": "#new",
+    "placeholder": "What is next?",
     "radius": "8px",
     "rect": [
      20,
@@ -1416,6 +1421,7 @@
     "font": "400 15px/20px Helvetica, sans-serif",
     "paints": true,
     "path": "#new",
+    "placeholder": "What is next?",
     "radius": "8px",
     "rect": [
      20,

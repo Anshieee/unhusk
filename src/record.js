@@ -214,6 +214,9 @@ export async function record(plan, log) {
 const PART = /\.([cm]?js|html?|css|wasm|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf) \w+$/i;
 const nameOf = (line) => line.slice(0, line.lastIndexOf(" "));
 
+/** Of what a recording says and how. It goes up when `check` could not read an older one rightly. */
+const VERSION = 2;
+
 /** What an app says that cannot run twice at the same time. */
 class Alone extends Error {}
 
@@ -255,7 +258,7 @@ async function recordInto(folder, plan, log) {
   const wrote = [...new Set([...was.symmetricDifference(is)].map(nameOf))];
   fs.rmSync(path.join(folder, "pid"));
   const unreached = Object.keys(ran).filter((k) => !ran[k]).sort(new Intl.Collator("en", { numeric: true }).compare);
-  writeJson(path.join(folder, "lock.json"), { version: 1, plan: sha256(planKey(plan)), app: whole(now), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached, minified: [...minified].sort(), elsewhere: [...elsewhere].sort(), views: [...views].sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
+  writeJson(path.join(folder, "lock.json"), { version: VERSION, plan: sha256(planKey(plan)), app: whole(now), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached, minified: [...minified].sort(), elsewhere: [...elsewhere].sort(), views: [...views].sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
   if (unreached.length) log(`${dim("No flow ran these functions of the app:")}\n${unreached.slice(0, 12).map((k) => `  ${k}`).join("\n")}${unreached.length > 12 ? `\n  and ${unreached.length - 12} more` : ""}`);
   if (minified.size) log(dim(`Not looked into, because they are minified: ${[...minified].sort().join(", ")}`));
   if (elsewhere.size) log(dim(`Not looked into, because they are not files of the app: the scripts from ${[...elsewhere].sort().join(", ")}`));
@@ -273,6 +276,7 @@ export function openRecording(plan) {
   const file = path.join(plan.recording, "lock.json");
   const lock = fs.existsSync(file) ? readJson(file) : null;
   if (!lock?.files) throw new Problem("there is no recording yet. Run: unhusk record");
+  if (lock.version !== VERSION) throw new Problem("the recording was made by another version of unhusk. Run: unhusk record");
   const now = hashes(plan.recording);
   const changed = [...new Set([...Object.keys(now), ...Object.keys(lock.files)])].filter((f) => now[f] !== lock.files[f]);
   if (changed.length) throw new Problem(`the recording was changed by hand: ${changed.slice(0, 5).join(", ")}. Run: unhusk record`);

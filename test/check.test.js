@@ -200,8 +200,11 @@ test("an acceptance needs a reason and ends when the difference changes", async 
   assert.throws(() => accept(p.plan(), "help/0", "x"), /nothing to accept/);
 });
 
-test("an edited recording, a changed plan and a changed app are refused", async () => {
+test("an edited recording, a changed plan and a changed app are refused, and what another unhusk recorded", async () => {
   let p = project();
+  fs.writeFileSync(path.join(p.dir, "recording/lock.json"), JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(p.dir, "recording/lock.json"), "utf8")), version: 1 }));
+  await assert.rejects(run(p), /made by another version of unhusk\. Run: unhusk record/);
+  p = project();
   fs.appendFileSync(path.join(p.dir, "recording/help/seen.json"), " ");
   await assert.rejects(run(p), /changed by hand: help\/seen\.json/);
   p = project();

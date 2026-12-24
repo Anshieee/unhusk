@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "plan": "f5a2e01d5de54ec0e5d22151d70b04dc3072a40773fd42f61ced46ccb94a3727",
  "app": "7a9096012fdaf1283616f93b2702564c002630c0426a0e67aa8f0a738821b68f",
  "versions": {
@@ -11,11 +11,13 @@
  "functions": 18,
  "unreached": [],
  "minified": [],
+ "elsewhere": [],
+ "views": [],
  "platform": "darwin-arm64",
  "files": {
   "help/0.png": "435dbe74fd8d5831fd4e374242d25dd42f814cf8eadd59eb1b2cf5df863a21cd",
   "help/1.png": "435dbe74fd8d5831fd4e374242d25dd42f814cf8eadd59eb1b2cf5df863a21cd",
-  "help/seen.json": "dbadf89d3647f2140fae77228d1854863f8fc7f4656c45fbb4f07cf58f9dd83b",
+  "help/seen.json": "d57bd4891c59213c90905f03a31fb2b7e52e131ef6de30a1d8dfe37a6a1e5fb5",
   "write-two-notes/0.png": "435dbe74fd8d5831fd4e374242d25dd42f814cf8eadd59eb1b2cf5df863a21cd",
   "write-two-notes/1.png": "e5b25a705d99e2a33bacddd3f5e80c306d57019c610dd3bbb5de4d124aa0af70",
   "write-two-notes/2.png": "2546c4545f25553affbb1f1cec6f32ebe3837f2b26d0af64692fa4618d9e0f06",
@@ -24,6 +26,6 @@
   "write-two-notes/5.png": "80a048746ad3f5f5a8c9d7757cc6081163037985a86225a34f33e1f3e305088b",
   "write-two-notes/6.png": "ac699bbdab8244fc9b83744d4bf2f9fba5acba1625efba064ab1ff3b3a3ad2ac",
   "write-two-notes/7.png": "bac658de5b61796d73cbd0463603098e248c6cef4e72c4f7b00a58ad4f230abd",
-  "write-two-notes/seen.json": "a378053ad4d47892cbe6cab0ce70c360922e776bc3d31bd0434092b26a6c703c"
+  "write-two-notes/seen.json": "6cddb437868dac6f230c55405b8c101a95f0c51e6e1413b352c9c056104e2285"
  }
 }

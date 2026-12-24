@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "plan": "6ca2f474f3a1cee8b3ec76d153cffb504407c56a6169e36dd53363edf0d7a9af",
  "app": "63b2089cd00daa47c7cf79cc9779b3c7904d181ca7e37d42c824644505fdf037",
  "versions": {
@@ -26,6 +26,8 @@
   "scripts/bootstrap.min.js",
   "scripts/jquery.min.js"
  ],
+ "elsewhere": [],
+ "views": [],
  "platform": "darwin-arm64",
  "files": {
   "count-down/0.png": "664c45ab2715e69c0a2a8df7df16bbb4fa902e0e170eeb21bdba4f3a80dc8de8",
