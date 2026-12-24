@@ -39,13 +39,15 @@ class Tray extends EventEmitter {
 export const UNSEEN = { ...(process.platform === "linux" ? { show: true, opacity: 1 } : { show: false, opacity: 0 }), fullscreen: false, kiosk: false, simpleFullscreen: false };
 /** The windows that the app believes to be on screen. The last one has the focus. */
 const front = new Set();
+/** Every window that the app has shown and not closed, the first one first. */
+export const shown = new Set();
 /** Tells a window what it would hear. An app often begins to listen right after, so it hears of it a moment later. */
 const tell = (win, ...events) => setImmediate(() => win.isDestroyed() || events.forEach((e) => win.emit(e)));
 const hidden = (Window, check) => new Proxy(Window, {
   construct(target, [options], self) {
     check?.();
     const win = Reflect.construct(target, [{ ...options, ...UNSEEN }], self);
-    options?.show === false ? front.delete(win) : tell(win, "show", "focus");
+    options?.show === false ? [front, shown].forEach((s) => s.delete(win)) : tell(win, "show", "focus");
     return win;
   },
 });
@@ -56,10 +58,13 @@ function holdWindow(win) {
     const events = [front.has(win) ? "" : "show", focus && [...front].at(-1) !== win ? "focus" : ""].filter(Boolean);
     front.delete(win);
     front.add(win);
+    shown.add(win);
     tell(win, ...events);
   };
-  front.add(win);
-  win.on("closed", () => front.delete(win));
+  for (const s of [front, shown]) {
+    s.add(win);
+    win.on("closed", () => s.delete(win));
+  }
   if (process.platform !== "linux") win.hide();
   Object.assign(win, {
     show: show(true), focus: show(true), restore: show(true), showInactive: show(false),

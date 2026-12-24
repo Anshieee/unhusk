@@ -251,7 +251,7 @@ async function recordInto(folder, plan, log) {
     return pool(plan.flows, 1, recordFlow(false));
   });
   const { versions } = all[0], ran = {}, errors = [], empty = [], late = [], moves = new Set();
-  const [hosts, minified, elsewhere, views] = ["hosts", "minified", "elsewhere", "views"].map((k) => new Set(all.flatMap((done) => done[k])));
+  const [hosts, minified, elsewhere, views, others] = ["hosts", "minified", "elsewhere", "views", "others"].map((k) => new Set(all.flatMap((done) => done[k])));
   for (const { flow, looks, ...done } of all) {
     errors.push(...looks.flatMap((l, i) => l.errors.map((e) => `${flow.slug}/${i}: ${e.split("\n")[0]}`)));
     if (!looks[0].text.length && looks[0].elements.length < 2) empty.push(flow.name);
@@ -264,12 +264,13 @@ async function recordInto(folder, plan, log) {
   const wrote = [...new Set([...was.symmetricDifference(is)].map(nameOf))];
   fs.rmSync(path.join(folder, "pid"));
   const unreached = Object.keys(ran).filter((k) => !ran[k]).sort(new Intl.Collator("en", { numeric: true }).compare);
-  writeJson(path.join(folder, "lock.json"), { version: VERSION, plan: sha256(planKey(plan)), app: whole(now), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached, minified: [...minified].sort(), elsewhere: [...elsewhere].sort(), views: [...views].sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
+  writeJson(path.join(folder, "lock.json"), { version: VERSION, plan: sha256(planKey(plan)), app: whole(now), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached, minified: [...minified].sort(), elsewhere: [...elsewhere].sort(), views: [...views].sort(), others: [...others].sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
   if (unreached.length) log(`${dim("No flow ran these functions of the app:")}\n${unreached.slice(0, 12).map((k) => `  ${k}`).join("\n")}${unreached.length > 12 ? `\n  and ${unreached.length - 12} more` : ""}`);
   if (minified.size) log(dim(`Not looked into, because they are minified: ${[...minified].sort().join(", ")}`));
   if (elsewhere.size) log(dim(`Not looked into, because they are not files of the app: the scripts from ${[...elsewhere].sort().join(", ")}`));
   if (empty.length) log(yellow(`The first screen of "${empty.join('", "')}" is empty. Look at its picture before you trust this recording.`));
   if (moves.size) log(yellow(`A window closed:\n${[...moves].sort().map((m) => `  ${m}`).join("\n")}\nIf the first one is not to be recorded, set "window": { "match": … } in unhusk.json to a part of the other one's address.`));
+  if (others.size) log(yellow(`The app shows other windows too, which are in no picture: ${[...others].sort().join(", ")}. To record one of them, set "window": { "match": … } in unhusk.json to a part of its address.`));
   if (views.size) log(yellow(`The app lays other pages over its window (WebContentsView or BrowserView), and no picture shows them: ${[...views].sort().join(", ")}. To record one, set "page" in unhusk.json to its HTML file.`));
   if (late.length) log(yellow(`The app was still loading something or waiting for an answer after 3 seconds, so these pictures were taken without it: ${late.sort().join(", ")}`));
   if (errors.length) log(yellow(`The app itself threw errors while it was recorded:\n${[...new Set(errors)].slice(0, 8).map((e) => `  ${e}`).join("\n")}`));

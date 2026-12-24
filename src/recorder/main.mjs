@@ -9,7 +9,7 @@ import net from "node:net";
 import path from "node:path";
 import { Session } from "node:inspector/promises";
 import { pathToFileURL } from "node:url";
-import { hold, trays } from "./held.js";
+import { hold, shown, trays } from "./held.js";
 import { ACTION_MS } from "../plan.js";
 import { Page, prepareAll, seen } from "./page.js";
 import { startReach } from "./reach.js";
@@ -96,27 +96,36 @@ app.on("web-contents-created", (_e, wc) => {
 
 const address = (win) => win.webContents.getURL();
 const loads = (win) => win.webContents.isLoading() || pages.get(win.webContents)?.preparing;
-/** The window to record: the first one that has loaded its page and is shown. `match` is a part of its address. */
+const empty = (win) => /^(about:blank)?$/.test(address(win));
+/** The window to record: the first one that the app shows, once its page has loaded. `match` is a part of its address. */
 async function findWindow(match) {
   let quiet = 0; // Tenths of a second in which nothing loads, while the app keeps its window hidden.
-  const open = () => windows.filter((w) => !/^(about:blank)?$/.test(address(w)));
-  const right = () => open().filter((w) => !match || address(w).includes(match));
+  let clicked = false;
+  const fits = (w) => !match || address(w).includes(match), inSight = () => [...shown].filter((w) => w.isVisible() && fits(w));
+  const open = () => windows.filter((w) => !empty(w)), right = () => open().filter(fits);
   for (let i = 0; i < job.patience * 10; i++) {
-    if (i === 20 && !windows.length) for (const t of trays) t.emit("click", {}, t.getBounds(), { x: 0, y: 0 });
-    const loaded = right().filter((w) => !loads(w)), shown = loaded.find((w) => w.isVisible());
-    if (shown) return shown;
+    // Another one may have its page sooner. Which of them does would be another one each time.
+    const [first] = inSight();
+    if (first && !empty(first) && !loads(first)) return first;
     // One that no one sees may only work for another, which opens in a moment.
-    quiet = loaded.length && !windows.some(loads) ? quiet + 1 : 0;
+    const loaded = right().filter((w) => !loads(w)), calm = !first && !windows.some(loads);
+    quiet = calm && loaded.length ? quiet + 1 : 0;
+    // A menu bar app shows its window when its icon is clicked, whether it has made that before or not.
+    if (trays.size && !clicked && (quiet > 10 || (calm && i >= 20))) {
+      [clicked, quiet] = [true, 0];
+      for (const t of trays) t.emit("click", {}, t.getBounds(), { x: 0, y: 0 });
+    }
     if (quiet > 10) return loaded[0];
     // Time passes for the others. A splash screen may count down before it lets the app open the rest.
     const others = windows.filter((w) => match && !loads(w) && !address(w).includes(match));
     await Promise.all([nap(100), ...others.map((w) => pages.get(w.webContents).follow("advance(__unhusk.time() + 100, 50)"))]);
   }
-  const some = right();
-  if (some.length) return some.find((w) => w.isVisible()) ?? some[0]; // Something on its page never ends.
+  // Something on its page never ends. One that no one sees is not taken in place of one that is empty.
+  const visible = inSight(), last = visible.find((w) => !empty(w)) ?? (visible.length ? null : right()[0]);
+  if (last) return last;
   const others = open().map(address);
-  if (others.length) throw new Error(`no window's address contains "${match}", which is window.match in unhusk.json. The app opened: ${others.join(", ")}`);
-  throw new Error(`the app opened no window within ${job.patience} s${trays.size ? ", also not after a click on its tray icon" : ""}. If its window needs more than that, set "page" in unhusk.json to the window's HTML file. It is then recorded without the main process`);
+  if (match && others.length) throw new Error(`no window's address contains "${match}", which is window.match in unhusk.json. The app opened: ${others.join(", ")}`);
+  throw new Error(`${visible.length ? `the window that the app shows was still empty after ${job.patience} s` : `the app opened no window within ${job.patience} s`}${clicked ? ", also not after a click on its tray icon" : ""}. If it needs more than that, set "page" in unhusk.json to the window's HTML file. It is then recorded without the main process`);
 }
 
 async function run() {
@@ -151,12 +160,13 @@ async function run() {
         work = rest;
       }
   };
-  /** Pages that the app lays over its window's own. No picture has them. */
-  const views = new Set();
+  /** Pages that the app lays over its window's own, and its other windows. No picture has them. */
+  const views = new Set(), others = new Set();
   const look = async (picture, frames) => {
-    const shown = await page.observe(picture, frames);
+    const looks = await page.observe(picture, frames);
     for (const v of win.contentView?.children ?? []) if (v.webContents && v.webContents !== win.webContents) views.add(v.webContents.getURL());
-    return shown;
+    for (const w of shown) if (w !== win && !empty(w)) others.add(address(w));
+    return looks;
   };
   const out = [await inWindow(() => look(job.shots && path.join(job.shots, "0.png"), 8))];
   if (job.list)
@@ -185,7 +195,7 @@ async function run() {
     for (const f of r.minified) minified.add(f);
     for (const o of r.elsewhere) elsewhere.add(o);
   }
-  quit(0, { done: true, reach, minified: [...minified], elsewhere: [...elsewhere], views: [...views].map((url) => short("", url)), moves: moves.map((m) => m.map((url) => short("", url))), hosts: [...seen.hosts].filter(Boolean).sort(), versions: { electron: process.versions.electron, chrome: process.versions.chrome } });
+  quit(0, { done: true, reach, minified: [...minified], elsewhere: [...elsewhere], views: [...views].map((url) => short("", url)), others: [...others].map((url) => short("", url)), moves: moves.map((m) => m.map((url) => short("", url))), hosts: [...seen.hosts].filter(Boolean).sort(), versions: { electron: process.versions.electron, chrome: process.versions.chrome } });
 }
 
 setTimeout(() => quit(1, { error: `${doing} was not over after ${job.timeout / 1000} s` }), job.timeout);

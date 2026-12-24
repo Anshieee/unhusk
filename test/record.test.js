@@ -17,7 +17,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
 const dir = path.join(root, "app");
 const seen = (flow, of = "app") => JSON.parse(fs.readFileSync(path.join(root, of, "recording", flow, "seen.json"), "utf8"));
 const words = (look) => look.text.map((t) => t.text);
-let lock, hung, stopped, opened, port, waits;
+let lock, hung, stopped, opened, port, waits, clicked;
 
 /** Puts one of the apps in fixtures/ into a folder of its own. */
 function placed(name, plan, as = name) {
@@ -66,6 +66,29 @@ before(async () => {
     return runApp(plan, { patience: match === "Nothing" ? 5 : 20, steps: plan.flows[0].steps, shots: plan.dir, out }).then(({ moves }) => ({ moves, looks: JSON.parse(fs.readFileSync(out, "utf8")).map(words) }), (e) => e.message);
   });
   stopped = interrupted();
+  /** What a menu bar app shows when this is its main process. "open" is what its icon does. */
+  const tray = (as, main, patience = 20) => {
+    const plan = loadPlan(placed("tray", { flows: { a: [] } }, as)), out = path.join(plan.dir, "seen.json");
+    fs.writeFileSync(path.join(plan.app, "main.js"), `import { app, BrowserWindow, nativeImage, Tray } from "electron";
+      const page = (win, name) => win.loadURL(\`data:text/html,<p>\${name}</p>\`);
+      app.on("ready", () => { const icon = new Tray(nativeImage.createEmpty()); ${main} });`);
+    return runApp(plan, { patience, shots: plan.dir, out }).then(() => words(JSON.parse(fs.readFileSync(out, "utf8"))[0]), (e) => e.message);
+  };
+  clicked = [
+    tray("with-helper", 'page(new BrowserWindow({ show: false }), "Helper"); icon.on("click", () => page(new BrowserWindow(), "Popover"));'),
+    tray("filled-later", 'const win = new BrowserWindow({ show: false }); icon.on("click", () => (page(win, "Popover"), win.show()));'),
+    tray("menu-only", "", 4),
+    tray("left-empty", 'page(new BrowserWindow({ show: false }), "Helper"); new BrowserWindow();', 4),
+  ];
+  // Both windows are shown at once, and the first one waits for its page.
+  const two = placed("narrow", { flows: { a: [], b: [] } }, "two");
+  fs.writeFileSync(path.join(root, "two/app/main.js"), `const { app, BrowserWindow, session } = require("electron");
+    app.whenReady().then(() => {
+      session.defaultSession.webRequest.onBeforeRequest((d, go) => setTimeout(go, d.url.endsWith("/index.html") ? 1500 : 0, {}));
+      new BrowserWindow().loadFile("index.html");
+      new BrowserWindow().loadURL("data:text/html,<p>Second</p>");
+    });`);
+  const both = record(loadPlan(two), (line) => (said.two = `${said.two ?? ""}${line}\n`));
   const early = placed("tray", { flows: { a: [] } }, "early");
   fs.writeFileSync(path.join(root, "early/app/main.js"), 'import { app } from "electron";\nawait app.whenReady();');
   waits = runApp(loadPlan(early), { patience: 3 }).catch((e) => e.message);
@@ -85,7 +108,7 @@ before(async () => {
   files("server-here", { port: String(port), here: "" });
   // Both want this port, so the second one waits for the first.
   const server = recorded("server", { flows: { a: ["wait 1s"], b: ["wait 1s"] } }).then(() => recorded("server", { flows: { a: [], b: [] } }, "server-here"));
-  const tray = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", targets: { far: "#far" }, flows: { start: ["wait 1s", "click far"] } });
+  const start = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", targets: { far: "#far" }, flows: { start: ["wait 1s", "click far"] } });
   await recorded("app", {
     window: { width: 300, height: 480 },
     targets: { inside: ".inside", ...Object.fromEntries(["field", "ask", "reach", "throw", "save", "time", "never", "next", "soon"].map((id) => [id, `#${id}`])) },
@@ -94,12 +117,24 @@ before(async () => {
       reach: ["click reach"], throws: ["click throw"], long: ["wait 1h"], save: ["wait 1s", "click save"], time: ["wait 5s", "click time"], next: ["wait 10s", "click next", "wait 3s"], soon: ["click soon", "wait 5s"], never: ["click never"],
     },
   });
-  await Promise.all([tray, clock, many, helpers, signin, server]);
+  await Promise.all([start, both, clock, many, helpers, signin, server]);
   lock = JSON.parse(fs.readFileSync(path.join(dir, "recording/lock.json"), "utf8"));
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 test("a menu bar app opens its window, no window shows, and its main process is in the same place", () => assert.deepEqual(words(seen("start", "tray")[0]), ["kept hidden in Asia/Tokyo", "Far"]));
+
+test("the icon of a menu bar app is clicked when no window shows, and only then is that said", async () => {
+  const [helper, later, menu, blank] = await Promise.all(clicked);
+  assert.deepEqual([helper, later], [["Popover"], ["Popover"]]);
+  assert.match(menu, /^the app opened no window within 4 s, also not after a click on its tray icon\./);
+  assert.match(blank, /^the window that the app shows was still empty after 4 s\. /);
+});
+
+test("of two windows the one that the app shows first is recorded, however slow its page is, and the other one is named", () => {
+  for (const flow of ["a", "b"]) assert.ok(!words(seen(flow, "two")[0]).includes("Second"), words(seen(flow, "two")[0]).join("|"));
+  assert.match(said.two, /The app shows other windows too, which are in no picture: data:text\/html,<p>Second<\/p>\. To record one of them, set "window": \{ "match"/);
+});
 
 test("an app that Electron itself would never open is told why", async () => assert.match(await waits, /^the app's main file had not loaded after 3 s.*"await app\.whenReady\(\)" at its top level waits for ever/));
 
