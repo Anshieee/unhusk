@@ -66,6 +66,12 @@ $("fail").onclick = () => setTimeout(() => { throw new Error("in a timer"); }, 1
 
 document.addEventListener("paste", (e) => { e.preventDefault(); say("pasted", `pasted ${e.clipboardData.getData("text/plain")}`); });
 $("reach").onclick = async () => {
+  // Two seconds without a sound: 8000 samples a second, each a byte.
+  const head = [0x46464952, 16036, 0x45564157, 0x20746d66, 16, 0x10001, 8000, 8000, 0x80001, 0x61746164, 16000];
+  const music = new Audio(URL.createObjectURL(new Blob([new Uint32Array(head), new Uint8Array(16000).fill(128)], { type: "audio/wav" })));
+  music.onplay = () => say("music", "Playing");
+  music.onended = () => say("music", "Ended");
+  music.play();
   api.write();
   document.execCommand("paste");
   say("same", structuredClone(new Date()) instanceof Date && (await api.ask()) instanceof Date && new Date().constructor === Date ? "dates are dates" : "a date is not a date");

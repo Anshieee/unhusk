@@ -17,9 +17,37 @@
     };
   }
   if (globalThis.HTMLMediaElement) {
-    HTMLMediaElement.prototype.play = async function () {
-      note("sound", { src: String(this.currentSrc || this.src).split("/").pop() });
+    // Nothing is heard, but the app is told that it plays, and that it has ended when its time is up.
+    const { prototype } = HTMLMediaElement, playing = new Map();
+    const say = (media, ...events) => events.forEach((e) => media.dispatchEvent(new Event(e)));
+    const start = (media) => (playing.set(media), note("sound", { src: String(media.currentSrc || media.src).split("/").pop() }));
+    const stop = (media, ...events) => {
+      if (!playing.has(media)) return;
+      clearTimeout(playing.get(media));
+      playing.delete(media);
+      say(media, "pause", ...events);
     };
+    Object.defineProperty(prototype, "paused", { configurable: true, get() { return !playing.has(this); } });
+    prototype.play = async function () {
+      if (playing.has(this)) return;
+      start(this);
+      const time = () => playing.has(this) && !this.loop && Number.isFinite(this.duration) && playing.set(this, setTimeout(() => stop(this, "ended"), (this.duration - this.currentTime) * 1000));
+      this.readyState ? time() : this.addEventListener("loadedmetadata", time, { once: true });
+      say(this, "play", "playing");
+    };
+    prototype.pause = function () {
+      stop(this);
+    };
+    // With the attribute "autoplay" the browser starts it.
+    addEventListener("play", (e) => e.isTrusted && !playing.has(e.target) && start(e.target), true);
+    let last;
+    for (const C of [globalThis.AudioScheduledSourceNode, globalThis.AudioBufferSourceNode]) {
+      const old = C && Object.hasOwn(C.prototype, "start") && C.prototype.start;
+      if (old) C.prototype.start = function (...a) {
+        if (last !== (last = performance.now())) note("sound", { src: "Web Audio" });
+        return old.apply(this, a);
+      };
+    }
   }
   if (globalThis.SpeechSynthesis) SpeechSynthesis.prototype.speak = (u) => note("speech", { message: String(u?.text ?? "") });
   globalThis.print = () => note("print");

@@ -198,6 +198,13 @@ test("the main process, the preload and the page share a clipboard, which is not
   has(seen("reach", "clock")[1], "pasted from the main process");
 });
 
+test("a sound is not heard, but the app is told that it plays, and when it ends", () => {
+  const [, went, later] = seen("reach", "clock");
+  assert.equal(held("sound").length, 1);
+  has(went, "Playing");
+  has(later, "Ended");
+});
+
 test("the same steps give the same recording", () => {
   assert.deepEqual(seen("keys"), seen("same-keys"));
   const picture = (flow, i) => decode(fs.readFileSync(path.join(dir, "recording", flow, `${i}.png`)));
