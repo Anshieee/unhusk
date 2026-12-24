@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { comparePixels, compareText } from "./diff.js";
@@ -5,7 +6,7 @@ import { LENGTHS, LIMITS } from "./plan.js";
 import { decode, encode } from "./png.js";
 import { look } from "./port.js";
 import { openRecording } from "./record.js";
-import { Problem, pool, readJson, sha256, writeJson } from "./util.js";
+import { Problem, pool, readJson, writeJson } from "./util.js";
 
 const listFile = (plan) => `${plan.accepted}.json`;
 export const loadAccepted = (plan) => (fs.existsSync(listFile(plan)) ? readJson(listFile(plan)) : {});
@@ -29,10 +30,12 @@ function holds(plan, l, original, port, carets) {
   return close(original, a) && close(port, b) ? ok.reason : null;
 }
 
-/** What the port is right now: its file and what it is started with. Null when it is not there. */
+/** What the port is right now: its file, what it is started with and what its elements are called. Null when it is not there. */
 function fingerprint(plan) {
   if (!plan.port?.check) throw new Problem('unhusk.json needs "port": { "check": "path/to/the/debug/build" }');
-  return fs.existsSync(plan.port.check) ? sha256(fs.readFileSync(plan.port.check) + JSON.stringify(plan.port.args)) : null;
+  if (!fs.existsSync(plan.port.check)) return null;
+  const names = Object.entries(plan.targets).map(([n, t]) => [n, t.port]);
+  return createHash("sha256").update(fs.readFileSync(plan.port.check)).update(JSON.stringify([plan.port.args, names])).digest("hex");
 }
 
 export async function check(plan) {
@@ -78,7 +81,7 @@ export function lastCheck(plan) {
   if (!fs.existsSync(file)) throw new Problem("nothing was checked yet, or the last check did not finish. Run: unhusk check");
   const r = readJson(file);
   if (r.made.recording !== openRecording(plan).id) throw new Problem("the recording changed since the last check. Run: unhusk check");
-  if (r.made.port !== fingerprint(plan)) throw new Problem("the port changed since the last check. Run: unhusk check");
+  if (r.made.port !== fingerprint(plan)) throw new Problem("the port, or what unhusk.json says about it, changed since the last check. Run: unhusk check");
   if (JSON.stringify(r.limits) !== JSON.stringify(plan.limits)) throw new Problem("the limits changed since the last check. Run: unhusk check");
   const kept = loadAccepted(plan);
   const gone = r.looks.find((l) => l.state === "accepted" && (kept[l.id]?.reason !== l.reason || !["original", "port"].every((s) => fs.existsSync(keep(plan, l.id, s)))));

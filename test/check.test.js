@@ -69,9 +69,24 @@ test("an old result is not reported once something changed or failed", async () 
   await run(p);
   lastCheck(p.plan());
   p.edit((x) => (x.port.args = ["--fault", "missing button"]));
-  assert.throws(() => report(p.plan()), /the port changed/);
+  assert.throws(() => report(p.plan()), /the port, or what unhusk\.json says about it, changed/);
   await assert.rejects(run(p, "crash"));
   assert.throws(() => report(p.plan()), /did not finish/);
+});
+
+test("one other byte in the port, or another name in it, ends the result", async () => {
+  const p = project(), port = path.join(p.dir, "port.mjs"), code = `#!/usr/bin/env node\nawait import(${JSON.stringify(pathToFileURL(path.join(import.meta.dirname, "fixtures/port.js")).href)}); //`;
+  // Neither byte is text, so read as text they would be the same.
+  const build = (byte) => fs.writeFileSync(port, Buffer.concat([Buffer.from(code), Buffer.from([byte])]), { mode: 0o755 });
+  build(0x80);
+  p.edit((x) => (x.port.check = port));
+  await run(p);
+  build(0x81);
+  assert.throws(() => lastCheck(p.plan()), /changed since the last check/);
+  build(0x80);
+  lastCheck(p.plan());
+  p.edit((x) => (x.targets.add = { electron: x.targets.add, port: "add button" }));
+  assert.throws(() => lastCheck(p.plan()), /changed since the last check/);
 });
 
 test("a port that is built again while it is checked gives no result", async () => {
