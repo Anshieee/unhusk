@@ -86,8 +86,12 @@ export class Page {
     answer(({ url }) => (note("open-url", { url }), { action: "deny" }));
   }
 
+  /** When a window closes or its page crashes, that is heard of a moment after the command fails, and says more. */
   cdp(method, params) {
-    return this.wc.debugger.sendCommand(method, params);
+    return this.wc.debugger.sendCommand(method, params).catch(async (e) => {
+      if (/target closed/.test(e.message)) await nap(1000);
+      throw e;
+    });
   }
 
   /** The clock can only be put into a page that exists, so an empty one is loaded first. The app

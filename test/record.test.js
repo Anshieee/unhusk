@@ -16,7 +16,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
 const dir = path.join(root, "app");
 const seen = (flow, of = "app") => JSON.parse(fs.readFileSync(path.join(root, of, "recording", flow, "seen.json"), "utf8"));
 const words = (look) => look.text.map((t) => t.text);
-let lock, hung, stopped;
+let lock, hung, stopped, opened;
 
 /** Puts one of the apps in fixtures/ into a folder of its own. */
 function placed(name, plan, as = name) {
@@ -58,6 +58,10 @@ before(async () => {
     flows: { all: ["click go", "wait 4s", "wait 1m", "click go"], leave: ["click leave", "wait 10s"], reach: ["click reach", "wait 3s"], busy: ["click busy", "click fail"] },
   });
   hung = runApp(loadPlan(placed("stuck", stuck)), { timeout: 8000 }).catch((e) => e);
+  opened = ["Main", "Nothing", undefined].map((match) => {
+    const plan = loadPlan(placed("splash", { flows: { a: ["wait 10s", "wait 10s"] }, window: { match } }, `splash-${match}`)), out = path.join(plan.dir, "seen.json");
+    return runApp(plan, { patience: 3, steps: plan.flows[0].steps, shots: plan.dir, out }).then(() => words(JSON.parse(fs.readFileSync(out, "utf8"))[0]), (e) => e.message);
+  });
   stopped = interrupted();
   const tray = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", flows: { start: ["wait 1s"] } });
   await recorded("app", {
@@ -122,6 +126,13 @@ test("the next page goes on where the one before it was left", () => {
   assert.deepEqual(words(seen("next")[3]), ["Opened at 12:00:10", "3 ticks, 12:00:13"]);
   // It opens by itself in the middle of a wait.
   assert.deepEqual(words(seen("soon")[2]), ["Opened at 12:00:02", "3 ticks, 12:00:05"]);
+});
+
+test("of several windows the right one is recorded, and what went wrong names the others", async () => {
+  const [main, nothing, first] = await Promise.all(opened);
+  assert.deepEqual(main, ["Main"]);
+  assert.match(nothing, /no window's address contains "Nothing", which is window\.match in unhusk\.json\. The app opened: data:text\/html,.*Main/);
+  assert.match(first, /the window data:text\/html,.*Starting.* closed\..*"match"/);
 });
 
 const has = (look, ...all) => all.forEach((x) => assert.ok(words(look).includes(x), `"${x}" is not in ${words(look).join(" | ")}`));

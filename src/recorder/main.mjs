@@ -61,18 +61,26 @@ app.on("web-contents-created", (_e, wc) => {
   if (["window", "browserView", "webview"].includes(wc.getType())) pages.set(wc, new Page(wc, job, quit));
 });
 
-async function mainPage() {
-  for (let i = 0; i < 100; i++) {
+const address = (win) => win.webContents.getURL();
+/** The window to record: the first one that has loaded its page. */
+async function mainWindow() {
+  const open = () => windows.filter((w) => !/^(about:blank)?$/.test(address(w)));
+  const right = () => open().filter((w) => !job.window || address(w).includes(job.window));
+  for (let i = 0; i < job.patience * 10; i++) {
     if (i === 20 && !windows.length) for (const t of trays) t.emit("click", {}, t.getBounds(), { x: 0, y: 0 });
-    const win = windows.find((w) => !w.webContents.isLoading() && !/^(about:blank)?$/.test(w.webContents.getURL()) && (!job.window || w.webContents.getURL().includes(job.window)));
-    if (win) return pages.get(win.webContents);
+    const win = right().find((w) => !w.webContents.isLoading());
+    if (win) return win;
     await nap(100);
   }
-  throw new Error(`no window opened within 10 s (${windows.length} created, ${trays.size} tray icons). Set "window" in unhusk.json if the app has several.`);
+  if (right().length) return right()[0]; // Something on its page never ends.
+  const others = open().map(address);
+  if (others.length) throw new Error(`no window's address contains "${job.window}", which is window.match in unhusk.json. The app opened: ${others.join(", ")}`);
+  throw new Error(`the app opened no window within ${job.patience} s${trays.size ? ", also not after a click on its tray icon" : ""}. If its window needs more than that, set "page" in unhusk.json to the window's HTML file. It is then recorded without the main process`);
 }
 
 async function run() {
-  const page = await mainPage();
+  const win = await mainWindow(), page = pages.get(win.webContents), name = address(win);
+  win.once("closed", () => quit(1, { error: `${doing}: the window ${name} closed. If it is not the one to record, set "window": { "match": … } in unhusk.json to a part of the address of the right one` }));
   await page.ready;
   // Many apps send their page something once it is there.
   await page.arrive(ACTION_MS);

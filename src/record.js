@@ -52,9 +52,11 @@ export function runApp(plan, extra, signal) {
   const electron = findElectron(plan);
   if (major(electron) < 30) throw new Problem(`unhusk needs Electron 30 or newer, and this is ${major(electron)}. Most apps also run in a newer one: set "electron" in unhusk.json to it`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-"));
+  /** `patience` is in seconds: how long the app may take to open its window. */
   const job = {
     app: plan.app, page: plan.page, profile: path.join(tmp, "profile"), clock: plan.clock, timezone: plan.timezone, locale: plan.locale, dark: plan.dark,
-    width: plan.window.width, height: plan.window.height, scale: plan.window.scale, window: plan.window.match, timeout: 90000, steps: [], ...extra,
+    width: plan.window.width, height: plan.window.height, scale: plan.window.scale, window: plan.window.match,
+    patience: 10, timeout: 60000 + 15000 * (extra.steps?.length ?? 0), steps: [], ...extra,
   };
   fs.mkdirSync(job.profile);
   const home = path.join(tmp, "home");
