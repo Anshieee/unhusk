@@ -31,7 +31,7 @@ A green check means: on the screens you recorded, the port shows the same words 
 - Drag and drop, right clicks, scrolling, key combinations and file dialogs have no step yet. Neither have the panels that belong to the system: the menu of a `<select>`, and the pickers for a date or a colour. A step that would open one is refused. Go to the field with `press Tab` and type the date, or the first letters of the option.
 - The recording is not a sandbox. An app that deletes files or calls a server does so while it is recorded.
 - The main process, web workers, video and frames that are sandboxed or from another site keep the real clock. Before Electron 35, all frames do. A long `wait` gives them about a second of it, so an app that counts time in its main process hardly gets further.
-- What the app picks at random is different in each recording.
+- What the app picks at random is different in each recording. So is a GIF that comes into the page after an SVG drawing that moves by itself.
 - While it is recorded, `app.isPackaged` is false. An app that loads its page from a development server because of that needs the server.
 - Camera, microphone, screen recording and the like are refused, as if the person had said no.
 - Rune has no flag for the time of day. `check` gives the port the recording's time zone in `TZ` and the moment it starts from in `UNHUSK_CLOCK`, such as `2026-01-01T12:00:00Z`. A port that shows a date or a time has to begin there when that variable is set, or it shows today's.

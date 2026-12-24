@@ -103,6 +103,16 @@ before(async () => {
     <iframe sandbox srcdoc="<body style='background: #0f0'>"></iframe>
     <script>const add = () => document.body.append(Object.assign(document.createElement("iframe"), { src: new URLSearchParams(location.search).get("from") })); add(); more.onclick = add;</script>`);
   const framed = record(loadPlan(frames), (line) => (said.frames = `${said.frames ?? ""}${line}\n`));
+  // A GIF of two frames, and drawings that move by themselves.
+  const gif = Buffer.from(`47494638396101000100910000ff00000000ffffffff00000021ff0b4e45545343415045322e300301000000${["44", "4c"].map((x) => `21f90404050000002c0000000001000100000202${x}0100`).join("")}3b`, "hex").toString("base64");
+  const bar = (id, top, how) => `<svg id="${id}" style="top: ${top}px" width="200" height="10"><rect height="10" width="0"><animate attributeName="width" ${how}/></rect></svg>`;
+  const drawings = placed("narrow", { targets: { more: "#more" }, flows: { a: ["click more", "wait 1s", "wait 20s"] } }, "drawings");
+  fs.writeFileSync(path.join(root, "drawings/app/index.html"), `<!doctype html><style>body { margin: 0 } svg, img { position: absolute; left: 0 } #more { margin: 100px 0 }</style>
+    <img src="data:image/gif;base64,${gif}" width="200" height="10" style="top: 0"><button id="more">More</button>
+    ${bar("endless", 10, 'values="50;200;50" dur="1s" repeatCount="indefinite"')}${bar("stopped", 20, 'values="25;200" dur="1s"')}${bar("asked", 30, 'values="0;200" dur="1.5s" begin="indefinite" fill="freeze"')}
+    <script>const $ = (id) => document.getElementById(id); $("stopped").pauseAnimations();
+    $("more").onclick = () => { $("asked").querySelector("animate").beginElement(); document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(bar("short", 40, 'values="0;200" dur="1.5s" fill="freeze"') + bar("long", 50, 'values="0;200" dur="10s" fill="freeze"'))}); };</script>`);
+  const drawn = record(loadPlan(drawings), () => {});
   const early = placed("tray", { flows: { a: [] } }, "early");
   fs.writeFileSync(path.join(root, "early/app/main.js"), 'import { app } from "electron";\nawait app.whenReady();');
   waits = runApp(loadPlan(early), { patience: 3 }).catch((e) => e.message);
@@ -131,7 +141,7 @@ before(async () => {
       reach: ["click reach"], throws: ["click throw"], long: ["wait 1h"], save: ["wait 1s", "click save"], time: ["wait 5s", "click time"], next: ["wait 10s", "click next", "wait 3s"], soon: ["click soon", "wait 5s"], never: ["click never"],
     },
   });
-  await Promise.all([start, both, framed, clock, many, helpers, signin, server]);
+  await Promise.all([start, both, framed, drawn, clock, many, helpers, signin, server]);
   lock = JSON.parse(fs.readFileSync(path.join(dir, "recording/lock.json"), "utf8"));
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -335,6 +345,19 @@ test("animations keep to the clock, in shadow roots too", () => {
   assert.ok(!words(later).includes("Copied!"));
   has(minute, "Slide 31");
   assert.ok(!words(minute).includes("Your file was saved"));
+});
+
+test("drawings that move by themselves keep to the clock too, and a GIF stands still", () => {
+  const all = [0, 1, 2, 3].map((i) => {
+    const { width, data } = decode(fs.readFileSync(path.join(root, `drawings/recording/a/${i}.png`)));
+    /** How many points of the bar that begins at `top` are there, and whether the first one is red. */
+    const row = (top) => Array.from({ length: 200 }, (_, x) => data.subarray(((top + 5) * 2 * width + x * 2) * 4).subarray(0, 3)), long = (top) => row(top).filter(([, g]) => g < 128).length;
+    return { gif: [...row(0)[100]], endless: long(10), stopped: long(20), asked: long(30), short: long(40), long: long(50) };
+  });
+  for (const { gif } of all) assert.deepEqual(gif, [255, 0, 0]);
+  // What never ends is at its beginning, and what takes up to two seconds at its end. The rest is where it is.
+  assert.deepEqual(all.map((x) => [x.endless, x.stopped, x.asked, x.short]), [[50, 25, 0, 0], [50, 25, 200, 200], [50, 25, 200, 200], [50, 25, 200, 200]]);
+  assert.deepEqual(all.map((x) => x.long).map((x, i) => Math.abs(x - [0, 12.5, 32.5, 200][i]) < 2), [true, true, true, true], all.map((x) => x.long).join());
 });
 
 test("an event is as old as the clock says", () => {

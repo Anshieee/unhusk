@@ -20,8 +20,9 @@
   const hear = (what, fn) => document.addEventListener(`unhusk-${what}`, (e) => fn(e.detail));
   // The page asks its preload for what only the main process knows: the text on the clipboard that the
   // whole app shares, and whether a file is on its way. `stop` says that it has waited long enough.
+  // `draws` asks that drawings may move.
   let text = "", loading = false;
-  const board = { get: () => (tell("paste"), text), set: (t) => ((text = t), tell("copy", t)), loads: (stop) => ((loading = false), tell("loads", stop), loading) };
+  const board = { get: () => (tell("paste"), text), set: (t) => ((text = t), tell("copy", t)), loads: (stop) => ((loading = false), tell("loads", stop), loading), draws: () => tell("draws") };
 
   /** An app that waits by reading the clock over and over gets further in the end. */
   const read = () => (++reads > 1e5 ? ++now : now);
@@ -188,18 +189,42 @@
     return root ? [...what(root)] : (roots.delete(r), []);
   });
   const animations = () => everywhere((r) => r.getAnimations()).filter((a) => a.timeline === document.timeline && a.effect && a.playState === "running" && a.playbackRate);
-  /** Pictures whose parts move by themselves. Each has a clock of its own. */
-  const drawings = () => new Set(everywhere((r) => r.querySelectorAll("svg :is(animate, animateMotion, animateTransform, set)")).map((e) => {
+  /** Drawings whose parts move by themselves. Each has a clock of its own. */
+  const PARTS = "animate, animateMotion, animateTransform, set", ENDLESS = "[repeatCount=indefinite], [repeatDur=indefinite]";
+  const drawings = () => new Set(everywhere((r) => r.querySelectorAll(`svg :is(${PARTS})`)).map((e) => {
     while (e.ownerSVGElement) e = e.ownerSVGElement;
     return e;
-  }));
-  const ENDLESS = "[repeatCount=indefinite], [repeatDur=indefinite]";
-  /** When each was last moved. The browser's own clock for them has been stopped: see page.js. */
-  const moved = new WeakMap();
-  const animate = () => {
-    let ended = false;
+  }).filter((svg) => svg.isConnected));
+  /**
+   * No picture may move, or a GIF would be caught at another moment each time: see page.js. Then no
+   * drawing starts either. So with the first one the page asks that they may. Those that are there by
+   * then start when they are put in their place once more. A GIF that is there goes on standing still.
+   */
+  let started = false;
+  const probe = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  /** Those that the app has stopped. Until they may move, the browser does not listen to that. */
+  const stopped = new WeakSet(), { pauseAnimations, unpauseAnimations } = SVGSVGElement.prototype;
+  SVGSVGElement.prototype.pauseAnimations = function () { stopped.add(this), pauseAnimations.call(this); };
+  SVGSVGElement.prototype.unpauseAnimations = function () { stopped.delete(this), unpauseAnimations.call(this); };
+  const begin = async () => {
+    const there = drawings();
+    if (started || !there.size) return there;
+    if (probe.animationsPaused()) board.draws();
+    for (let i = 0; i < 100 && probe.animationsPaused(); i++) await nap(10);
+    started = true;
     for (const svg of drawings()) {
-      if (!moved.has(svg)) moved.set(svg, now);
+      const around = svg.parentNode;
+      if (around !== document) (around.moveBefore ?? around.insertBefore).call(around, svg, svg.nextSibling);
+      if (stopped.has(svg)) pauseAnimations.call(svg);
+    }
+    return drawings();
+  };
+  /** When each was last moved, or a drawing began. The browser's own clock for them has been stopped: see page.js. */
+  const moved = new WeakMap();
+  const animate = (svgs) => {
+    let ended = false;
+    for (const svg of svgs) {
+      if (!moved.has(svg) || stopped.has(svg)) moved.set(svg, now - svg.getCurrentTime() * 1000);
       svg.setCurrentTime((now - moved.get(svg)) / 1000);
     }
     for (const a of animations()) {
@@ -216,6 +241,15 @@
    * never ends at its beginning. Longer ones, like the bar of a message that goes away, stay as they are.
    */
   const posed = new Map();
+  /** The second at which a part of a drawing stops, if it is under way and takes two seconds at most. */
+  const stops = (part, at) => {
+    try {
+      const from = part.getStartTime(), long = part.getSimpleDuration() * (parseFloat(part.getAttribute("repeatCount")) || 1);
+      return from <= at && long <= 2 ? from + long - 1e-3 : 0;
+    } catch {
+      return 0; // It has not begun, or is over, or has no end.
+    }
+  };
   const pose = () => {
     for (const a of animations()) {
       const { endTime, activeDuration, delay } = a.effect.getComputedTiming(), at = a.currentTime;
@@ -224,10 +258,18 @@
       posed.set(a, at);
       a.currentTime = to;
     }
-    for (const svg of drawings()) if (svg.querySelector(ENDLESS)) svg.setCurrentTime(0);
+    for (const svg of drawings()) {
+      const at = svg.getCurrentTime(), to = svg.querySelector(ENDLESS) ? 0 : Math.max(at, ...[...svg.querySelectorAll(PARTS)].map((part) => stops(part, at)));
+      if (to === at || stopped.has(svg)) continue;
+      posed.set(svg, at);
+      svg.setCurrentTime(to);
+    }
   };
   const unpose = () => {
-    for (const [a, at] of posed) if (a.playState === "running") a.currentTime = at;
+    for (const [a, at] of posed) {
+      if (a.setCurrentTime) a.setCurrentTime(at);
+      else if (a.playState === "running") a.currentTime = at;
+    }
     posed.clear();
   };
 
@@ -295,7 +337,7 @@
   };
   const paint = async () => {
     // What waits for the end of an animation hears of it with a real frame.
-    if (animate()) await frame();
+    if (animate(await begin())) await frame();
     tell("frame");
     await draw(hop);
     await hop();
@@ -334,6 +376,7 @@
       hear("paste", () => tell("text", board.get()));
       hear("copy", (t) => board.set(t));
       hear("loads", (stop) => tell("loading", board.loads(stop)));
+      hear("draws", () => side.board.draws());
       addEventListener("pagehide", () => side.left(now));
     },
     /**

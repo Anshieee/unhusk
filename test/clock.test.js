@@ -18,7 +18,7 @@ function open(takes, top = true) {
     get playState() { return this.currentTime < 1000 ? "running" : "finished"; },
   };
   const page = vm.createContext({
-    document: Object.assign(new EventTarget(), { timeline, getAnimations: () => [bar], querySelectorAll: () => [] }),
+    document: Object.assign(new EventTarget(), { timeline, getAnimations: () => [bar], querySelectorAll: () => [], createElementNS: () => ({}) }),
     performance: { now: () => real }, setTimeout: later,
     // As in a browser, a page hears that an animation is over at the start of a frame.
     requestAnimationFrame: (fn) => later(() => {
@@ -29,7 +29,7 @@ function open(takes, top = true) {
       port1 = {};
       port2 = { postMessage: () => later(() => this.port1.onmessage()) };
     },
-    CustomEvent, AbortSignal: {}, Event: class {}, Element: class { attachShadow() {} }, XMLHttpRequest: class { send() {} },
+    CustomEvent, AbortSignal: {}, Event: class {}, Element: class { attachShadow() {} }, SVGSVGElement: class {}, XMLHttpRequest: class { send() {} },
   });
   page.top = top ? vm.runInContext("globalThis", page) : {};
   vm.runInContext(CLOCK, page)(Date.parse("2026-01-05T12:00:00Z"));

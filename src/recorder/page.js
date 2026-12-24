@@ -67,6 +67,7 @@ export function prepareAll(job) {
     if (stop) open?.clear();
     e.returnValue = open?.size > 0;
   });
+  ipcMain.on("unhusk-draws", (e) => e.sender.setImageAnimationPolicy?.("animate"));
   // A page that is left says when, so that the next one goes on from there.
   ipcMain.on("unhusk-time", (e, left = 0) => {
     if (![...pages].some((p) => p.wc === e.sender && p.follows)) now = Math.max(now, left);
@@ -75,7 +76,7 @@ export function prepareAll(job) {
   const preload = path.join(job.profile, "..", "preload.cjs");
   fs.writeFileSync(preload, `const electron = require("electron"), { ipcRenderer } = electron;
 const note = (kind, detail) => ipcRenderer.send("unhusk-note", kind, detail);
-const board = { get: () => ipcRenderer.sendSync("unhusk-text"), set: (text) => ipcRenderer.sendSync("unhusk-text", text), loads: (stop) => ipcRenderer.sendSync("unhusk-loads", stop) };
+const board = { get: () => ipcRenderer.sendSync("unhusk-text"), set: (text) => ipcRenderer.sendSync("unhusk-text", text), loads: (stop) => ipcRenderer.sendSync("unhusk-loads", stop), draws: () => ipcRenderer.send("unhusk-draws") };
 (${CLOCK})(${Date.parse(job.clock)}, { note, board, time: ipcRenderer.sendSync("unhusk-time"), left: (time) => ipcRenderer.sendSync("unhusk-time", time) });
 (${INSIDE})();
 (${holdShell})(electron, note, board);
@@ -104,8 +105,10 @@ export class Page {
     wc.once("destroyed", () => pages.delete(this));
     this.begin();
     wc.setAudioMuted(true);
-    // A moving picture would be caught at another moment each time.
-    wc.setImageAnimationPolicy?.("noAnimation");
+    // A moving picture would be caught at another moment each time. For drawings see `begin` in clock.js.
+    const hold = () => wc.setImageAnimationPolicy?.("noAnimation");
+    hold();
+    wc.on("did-start-navigation", (d) => d.isMainFrame && !d.isSameDocument && hold());
     wc.on("did-fail-load", (_e, code, why, url, main) => main && code !== -3 && quit(1, { error: `the window could not load ${url}: ${why}. If the app needs a development server or a build step, run that first` }));
     wc.on("render-process-gone", (_e, d) => d.reason !== "clean-exit" && quit(1, { error: `the page crashed: ${d.reason}` }));
     const load = wc.loadURL.bind(wc);
