@@ -85,6 +85,9 @@ ipcRenderer.invoke = (...a) => globalThis.__unhusk.during(invoke.apply(ipcRender
   let downloads = 0;
   app.on("session-created", (s) => {
     s.registerPreloadScript ? s.registerPreloadScript({ type: "frame", filePath: preload }) : s.setPreloads([...s.getPreloads(), preload]);
+    // What gets a red line depends on the languages of this system, and it comes at a time of its own.
+    s.setSpellCheckerEnabled(false);
+    s.setSpellCheckerEnabled = () => {};
     // Without a path, Electron asks the person for one.
     s.on("will-download", (_e, item) => {
       note("download", { path: item.getFilename() });

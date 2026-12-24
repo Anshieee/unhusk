@@ -7,7 +7,7 @@ A green check means: on the screens you recorded, the port shows the same words 
 **It does not look at these at all:**
 
 - the tray icon, menus, global shortcuts, window moving, resizing and focus
-- the blinking caret
+- the blinking caret, and the red line under a word that the system does not know
 - some words, of which only the pixels are compared: placeholders, the numbers of a list, CSS counters, the file name in a file input, icon fonts, and text inside frames, `<webview>`, `<canvas>` and closed shadow roots. One wrong digit or letter in small text often passes that way, so read these yourself. If the port draws one of them as text, `check` says that it shows extra words. Accept that screen
 - whether a link, a dialog, a sound or a notification really happens in the port. It tells you that the original did it, so that you can try it
 - animations while they move

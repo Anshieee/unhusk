@@ -3,6 +3,6 @@
 <script>
   document.forms[0].onsubmit = (e) => {
     e.preventDefault();
-    api.signIn(document.getElementById("name").value);
+    api.signIn(document.getElementById("name").value.trim());
   };
 </script>

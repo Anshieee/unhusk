@@ -74,7 +74,7 @@ before(async () => {
   fs.appendFileSync(path.join(root, "large/app/index.html"), '<script src="many.js"></script>');
   const many = record(loadPlan(large), () => {});
   const helpers = recorded("helpers", { window: { width: 300, height: 200 }, targets: { add: "#add", ask: "#ask" }, flows: { ask: ["click add", "wait 5m", "click ask"] } });
-  const signin = recorded("signin", { targets: { name: "#name" }, flows: { "sign in": ["click name", "type Ada", "press Enter", "wait 2s"] } });
+  const signin = recorded("signin", { targets: { name: "#name" }, flows: { "sign in": ["click name", "type helo wrlod ", "press Enter", "wait 2s"] } });
   // A port that nothing else has, also not these tests when they run twice at the same time.
   const free = net.createServer().listen(0, "127.0.0.1");
   await once(free, "listening");
@@ -196,10 +196,17 @@ test("when the window closes, the recording goes on in the next one, and says so
   const { looks, moves: [[from, to]] } = await opened[2];
   assert.deepEqual([looks[0], looks.at(-1), from.includes("Starting"), to.includes("Main")], [["Starting"], ["Main"], true, true]);
   const [login, , , home, later] = seen("sign-in", "signin");
-  has(home, "Hello Ada, page 1", "0 ticks");
-  assert.deepEqual([login.elements.at(-1).placeholder, words(later)], ["Your name", ["Hello Ada, page 1", "2 ticks at 12:00:03, page 2"]]);
-  assert.match(said.signin, /A window closed:\n  app\/login\.html closed during "sign in", and the recording went on in app\/home\.html\?name=Ada\nIf the first/);
+  has(home, "Hello helo wrlod, page 1", "0 ticks");
+  assert.deepEqual([login.elements.at(-1).placeholder, words(later)], ["Your name", ["Hello helo wrlod, page 1", "2 ticks at 12:00:03, page 2"]]);
+  assert.match(said.signin, /A window closed:\n  app\/login\.html closed during "sign in", and the recording went on in app\/home\.html\?name=helo%20wrlod\nIf the first/);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, "signin/recording/lock.json"), "utf8")).unreached, ["home.html:6 neverCalled"]);
+});
+
+test("a word that the system does not know gets no red line", () => {
+  // Which words those are depends on its languages, and the line comes at a time of its own.
+  const { data } = decode(fs.readFileSync(path.join(root, "signin/recording/sign-in/2.png")));
+  // The edges of letters may be a little reddish too, where each pixel is drawn in three parts.
+  for (let i = 0; i < data.length; i += 4) assert.ok(data[i] - Math.max(data[i + 1], data[i + 2]) < 130, `a red pixel: ${[...data.subarray(i, i + 3)]}`);
 });
 
 const has = (look, ...all) => all.forEach((x) => assert.ok(words(look).includes(x), `"${x}" is not in ${words(look).join(" | ")}`));
@@ -322,7 +329,10 @@ test("an app may have more functions than fit into a pipe", () => {
 test("the same steps give the same recording", () => {
   assert.deepEqual(seen("keys"), seen("same-keys"));
   const picture = (flow, i) => decode(fs.readFileSync(path.join(dir, "recording", flow, `${i}.png`)));
-  for (const i of [0, 1, 2, 3]) assert.equal(comparePixels(picture("keys", i), picture("same-keys", i), 2).pixels, 0);
+  for (const i of [0, 1, 2, 3]) {
+    const { pixels, blocks } = comparePixels(picture("keys", i), picture("same-keys", i), 2);
+    assert.equal(pixels, 0, `look ${i} differs at ${blocks.map((b) => `${b.x}, ${b.y}`).join("; ")}`);
+  }
 });
 
 test("what is never answered is left behind, and said so", () => assert.ok(seen("never")[1].late));
