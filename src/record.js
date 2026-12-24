@@ -65,6 +65,9 @@ function crate(plan) {
   return null;
 }
 
+/** Files that systems leave in every folder they show. */
+const LITTER = /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/;
+
 /** Everything the app may run, built files included. What unhusk and the port write is left out. */
 const sources = (plan) => {
   const h = [];
@@ -78,6 +81,9 @@ const hashes = (dir) => Object.fromEntries([...walk(dir, /^$/)].filter((f) => pa
 
 /** Records next to the old recording and takes its place only when every flow worked. */
 export async function record(plan, log) {
+  findElectron(plan);
+  if (fs.existsSync(plan.recording) && fs.readdirSync(plan.recording).some((f) => !LITTER.test(f)) && !fs.existsSync(path.join(plan.recording, "lock.json")))
+    throw new Problem(`${plan.recording} holds files that are not a recording, and recording would remove them. Move them away first`);
   const fresh = `${plan.recording}.new`;
   fs.rmSync(fresh, { recursive: true, force: true });
   try {

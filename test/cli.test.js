@@ -1,0 +1,53 @@
+// What a person meets first: the commands, with something missing or in the way.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
+after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+/** A folder with these files. A value that is not text is written as JSON. */
+function folder(name, files) {
+  const dir = path.join(root, name);
+  for (const [f, what] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true });
+    fs.writeFileSync(path.join(dir, f), typeof what === "string" ? what : JSON.stringify(what));
+  }
+  return dir;
+}
+/** Runs unhusk where no Electron is installed. */
+const unhusk = (...args) => {
+  const r = spawnSync(process.execPath, [path.join(import.meta.dirname, "../bin/unhusk.js"), ...args], { cwd: root, encoding: "utf8" });
+  return { code: r.status, said: r.stdout + r.stderr };
+};
+const plan = { app: "app", electron: process.execPath, flows: { a: [] } };
+
+test("init writes nothing when Electron is not installed", () => {
+  const dir = folder("no-electron", { "app/package.json": {} });
+  const { code, said } = unhusk("init", "app", "-C", "no-electron");
+  assert.equal(code, 2);
+  assert.match(said, /Electron was not found/);
+  assert.deepEqual(fs.readdirSync(dir), ["app"]);
+});
+
+test("record leaves files alone that it did not write", () => {
+  const dir = folder("songs", { "app/package.json": {}, "unhusk.json": plan, "recording/song.txt": "la" });
+  const { code, said } = unhusk("record", "-C", dir);
+  assert.equal(code, 2);
+  assert.match(said, /holds files that are not a recording/);
+  assert.equal(fs.readFileSync(path.join(dir, "recording/song.txt"), "utf8"), "la");
+});
+
+test("a mistake is told without a stack, and one of unhusk itself with it", () => {
+  const broken = unhusk("scan", folder("broken", { "package.json": "{" }));
+  assert.equal(broken.code, 2);
+  assert.match(broken.said, /package\.json is not valid JSON/);
+  assert.doesNotMatch(broken.said, /\n\s+at /);
+  const dir = folder("odd", { "app/package.json": {}, "unhusk.json": { ...plan, port: { check: "port" } }, "recording/lock.json": "null" });
+  const own = unhusk("check", "-C", dir);
+  assert.equal(own.code, 2);
+  assert.match(own.said, /a mistake in unhusk itself[^]*\n\s+at /);
+});
