@@ -72,6 +72,8 @@ $("reach").onclick = async () => {
   music.onplay = () => say("music", "Playing");
   music.onended = () => say("music", "Ended");
   music.play();
+  $("day").showPicker();
+  $("colour").click();
   api.write();
   document.execCommand("paste");
   say("same", structuredClone(new Date()) instanceof Date && (await api.ask()) instanceof Date && new Date().constructor === Date ? "dates are dates" : "a date is not a date");

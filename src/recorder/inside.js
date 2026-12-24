@@ -57,6 +57,18 @@
       throw new DOMException("The user aborted a request.", "AbortError");
     };
 
+  // Calendars, colours and the list of a <select> are windows of the system.
+  for (const C of [globalThis.HTMLInputElement, globalThis.HTMLSelectElement]) {
+    const old = C?.prototype.showPicker;
+    if (old) C.prototype.showPicker = function () {
+      this.type === "file" ? old.call(this) : note("picker", { message: this.type });
+    };
+  }
+  addEventListener("click", (e) => {
+    if (!e.composedPath()[0].matches?.("input[type=color]") || e.defaultPrevented) return;
+    e.preventDefault();
+    note("picker", { message: "color" });
+  }, true);
   // The app gets a clipboard of its own. The person's is neither read nor written.
   const copy = (text) => {
     board.set(String(text));

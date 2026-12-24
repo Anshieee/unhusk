@@ -205,6 +205,8 @@ test("a sound is not heard, but the app is told that it plays, and when it ends"
   has(later, "Ended");
 });
 
+test("a picker that the app opens is noted", () => assert.deepEqual(held("picker"), ["color", "date"]));
+
 test("the same steps give the same recording", () => {
   assert.deepEqual(seen("keys"), seen("same-keys"));
   const picture = (flow, i) => decode(fs.readFileSync(path.join(dir, "recording", flow, `${i}.png`)));
