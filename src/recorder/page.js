@@ -134,7 +134,7 @@ export class Page {
       load("about:blank").catch(() => {});
     });
     for (const m of ["emit", ...preloads]) delete wc[m];
-    wc.once("did-navigate", () => wc.navigationHistory?.removeEntryAtIndex?.(0));
+    wc.once("did-navigate", () => (wc.navigationHistory?.removeEntryAtIndex ? wc.navigationHistory.removeEntryAtIndex(0) : wc.clearHistory()));
   }
 
   async prepare(load) {
