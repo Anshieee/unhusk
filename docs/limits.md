@@ -8,7 +8,7 @@ A green check means: on the screens you recorded, the port shows the same words 
 
 - the tray icon, menus, global shortcuts, window moving, resizing and focus
 - the blinking caret
-- some words, of which only the pixels are compared: placeholders, the numbers of a list, CSS counters, the file name in a file input, icon fonts, and text inside frames, `<canvas>` and closed shadow roots
+- some words, of which only the pixels are compared: placeholders, the numbers of a list, CSS counters, the file name in a file input, icon fonts, and text inside frames, `<canvas>` and closed shadow roots. One wrong digit or letter in small text often passes that way, so read these yourself. If the port draws one of them as text, `check` says that it shows extra words. Accept that screen
 - whether a link, a dialog, a sound or a notification really happens in the port. It tells you that the original did it, so that you can try it
 - animations while they move
 - screen readers, keyboard-only use, high contrast
@@ -19,7 +19,8 @@ A green check means: on the screens you recorded, the port shows the same words 
 
 - a shift of one pixel. That is half a point at `"scale": 2`, which `init` writes, and a full point at scale 1. Use 2
 - a flat colour that is off by up to 8 of 255 steps, and up to 32 next to a strong edge, such as inside small text
-- a mark thinner than 2 points that covers less than 12% of a 12 pt square: a strike-through on small text, a hairline shorter than 16 points, a control smaller than 16 points that sits one point off
+- a mark thinner than 2 points that covers less than 12% of a 12 pt square: a strike-through on small text, a hairline shorter than 16 points, a control smaller than 16 points that sits one point off, or a round one of any usual size
+- square corners where the original has round ones, up to a radius of about 10 points on a thin border and 6 on a filled box
 
 **The comparison cuts both ways.** A port can be different and better. Use `accept`, and write down why.
 
