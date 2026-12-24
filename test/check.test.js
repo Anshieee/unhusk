@@ -6,6 +6,7 @@ import path from "node:path";
 import { after, describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { accept, check, lastCheck } from "../src/check.js";
+import { measure } from "../src/measure.js";
 import { loadPlan, planKey } from "../src/plan.js";
 import { look } from "../src/port.js";
 import { openRecording, version } from "../src/record.js";
@@ -218,6 +219,21 @@ test("a change of the app is noticed wherever it keeps its files", { skip: proce
   // Neither what Cargo builds is the app's, nor all that lies around it because a link leads there.
   for (const f of ["electron/native/target/built", "elsewhere.js"]) put(f, "2");
   openRecording(p.plan());
+});
+
+test("the weight in the report is that of the port as it is now", async () => {
+  const p = project(), build = (n) => fs.writeFileSync(path.join(p.dir, "release"), Buffer.alloc(n));
+  fs.mkdirSync(path.join(p.dir, "runtime"));
+  fs.writeFileSync(path.join(p.dir, "runtime/electron"), "");
+  p.edit((x) => ((x.electron = "runtime/electron"), (x.port.release = "release")));
+  build(3e6);
+  await run(p);
+  await measure(p.plan(), { sizeOnly: true }, () => {});
+  assert.match(fs.readFileSync(report(p.plan()), "utf8"), /Size on disk<\/th><td>0\.0 MB<\/td><td>3\.0 MB<\/td>/);
+  build(4e6);
+  const html = fs.readFileSync(report(p.plan()), "utf8");
+  assert.match(html, /built again after it was measured/);
+  assert.doesNotMatch(html, /Size on disk/);
 });
 
 test("looser limits do not need a new recording", async () => {

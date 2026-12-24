@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { lastCheck } from "./check.js";
-import { rows } from "./measure.js";
+import { rows, stamp } from "./measure.js";
 import { openRecording } from "./record.js";
 import { readJson } from "./util.js";
 
@@ -69,7 +69,7 @@ export function html(plan, check, measure, picture) {
   </div>
 </section>
 ${kept.length ? `<section class="kept"><h2>Different on purpose</h2><ul>${reasons.map((r) => `<li><p>${esc(r)}</p><p class="where">${kept.filter((l) => l.reason === r).map((l) => `<a href="#${esc(l.id)}">${esc(l.id)}</a>`).join(" ")}</p></li>`).join("")}</ul></section>` : ""}
-${measure ? `<section><h2>Weight</h2><div class="scroll"><table><thead><tr><th scope="col"><span class="off">What</span></th><th scope="col">Electron</th><th scope="col">Port</th><th scope="col"><span class="off">Ratio</span></th></tr></thead><tbody>${rows(measure).map(([a, b, c, d]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td><td>${d && `${d} less`}</td></tr>`).join("")}</tbody></table></div><p class="fine">${esc(measure.machine.cpu)}, ${esc(measure.machine.os)}, ${measure.machine.date.slice(0, 10)}.${measure.runs ? ` Launch is the median of ${measure.runs - 1 || 1} runs after the first, from start to first window. Every run is in measure.json.` : " Memory and launch time were not measured."}${measure.runs && measure.machine.loadBefore > measure.machine.cores / 2 ? ` The machine was busy (load ${measure.machine.loadBefore.toFixed(1)}), so read the launch times with care.` : ""}</p></section>` : ""}
+${measure?.old ? `<section><h2>Weight</h2><p>The port was built again after it was measured, so its size is left out. Run <code>unhusk measure</code> and make this report again.</p></section>` : measure ? `<section><h2>Weight</h2><div class="scroll"><table><thead><tr><th scope="col"><span class="off">What</span></th><th scope="col">Electron</th><th scope="col">Port</th><th scope="col"><span class="off">Ratio</span></th></tr></thead><tbody>${rows(measure).map(([a, b, c, d]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td><td>${d && `${d} less`}</td></tr>`).join("")}</tbody></table></div><p class="fine">${esc(measure.machine.cpu)}, ${esc(measure.machine.os)}, ${measure.machine.date.slice(0, 10)}.${measure.runs ? ` Launch is the median of ${measure.runs - 1 || 1} runs after the first, from start to first window. Every run is in measure.json.` : " Memory and launch time were not measured."}${measure.runs && measure.machine.loadBefore > measure.machine.cores / 2 ? ` The machine was busy (load ${measure.machine.loadBefore.toFixed(1)}), so read the launch times with care.` : ""}</p></section>` : ""}
 <section class="open"><h2>Not checked</h2>
 <p>A match here means the screens and words above match. It says nothing about the rest:</p>
 <dl>
@@ -111,8 +111,9 @@ export function report(plan) {
     const p = side === "original" ? path.join(plan.recording, slug, `${i}.png`) : path.join(plan.results, "looks", slug, side === "port" ? `${i}.png` : `${i}.diff.png`);
     return fs.existsSync(p) ? `data:image/png;base64,${fs.readFileSync(p).toString("base64")}` : null;
   };
-  const out = path.join(plan.results, "report.html");
-  fs.writeFileSync(out, html(plan, check, fs.existsSync(m) ? readJson(m) : null, picture));
+  const out = path.join(plan.results, "report.html"), measured = fs.existsSync(m) ? readJson(m) : null;
+  const old = measured && measured.port !== stamp(plan.port.release ?? "");
+  fs.writeFileSync(out, html(plan, check, measured && { ...measured, old }, picture));
   return out;
 }
 

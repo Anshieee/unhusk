@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { findElectron, openResults } from "./record.js";
-import { Problem, bold, dim, finallyDo, readJson, table, writeJson, yellow } from "./util.js";
+import { Problem, bold, dim, finallyDo, readJson, sha256, table, writeJson, yellow } from "./util.js";
 
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const run = (cmd, args) => {
@@ -49,6 +49,9 @@ export function packages(app) {
   add(app);
   return [...found];
 }
+
+/** Tells one release build from the next. A folder, as a .app is, goes by the size of all in it. */
+export const stamp = (file) => (!fs.existsSync(file) ? null : fs.statSync(file).isFile() ? sha256(fs.readFileSync(file)) : String(size([file]).bytes));
 
 const startable = (file) => {
   try {
@@ -121,7 +124,7 @@ export async function measure(plan, { runs = 10, sizeOnly = false }, log) {
   };
   if (!sizeOnly) log(yellow(`Windows will open and close ${runs * 2} times.`));
   const load = os.loadavg()[0];
-  const out = { version: 1, machine: { os: `${os.type()} ${os.release()}`, cpu: os.cpus()[0].model, cores: os.cpus().length, memory: os.totalmem(), loadBefore: load, date: new Date().toISOString() }, runs: sizeOnly ? 0 : runs, sides: {} };
+  const out = { version: 1, machine: { os: `${os.type()} ${os.release()}`, cpu: os.cpus()[0].model, cores: os.cpus().length, memory: os.totalmem(), loadBefore: load, date: new Date().toISOString() }, port: stamp(plan.port.release), runs: sizeOnly ? 0 : runs, sides: {} };
   for (const s of sides) out.sides[s.side] = { ...size(s.files, s.skip), launch: [], memory: [], processes: 0 };
   for (let i = 0; i < out.runs; i++)
     for (const s of i % 2 ? [...sides].reverse() : sides) {
