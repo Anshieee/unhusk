@@ -28,6 +28,7 @@
  ],
  "elsewhere": [],
  "views": [],
+ "others": [],
  "platform": "darwin-arm64",
  "files": {
   "count-down/0.png": "664c45ab2715e69c0a2a8df7df16bbb4fa902e0e170eeb21bdba4f3a80dc8de8",
@@ -38,26 +39,26 @@
   "count-down/5.png": "e3282c717c5d07cdbf531b6cab4cef95b412c8d5ce03b1701f5bf14c2ef492f6",
   "count-down/6.png": "18f24a8227e5a5ab9d2b88f9d0f765be198a3daa949dd5c4e1b6d0b4ec2813bc",
   "count-down/7.png": "381af6f0402fb144ea1de5503e75c4c347c182b5dce641cb69ac2abd47b92b0e",
-  "count-down/seen.json": "6b05484915d032a9329de8195a0fc066e9a49eadd88fce19070e4a29d3d485f7",
+  "count-down/seen.json": "e08eecf8c2f96e651784cd9e004aa197f93cd9c817139c1b3f38b724a41a9fa2",
   "dark/0.png": "664c45ab2715e69c0a2a8df7df16bbb4fa902e0e170eeb21bdba4f3a80dc8de8",
   "dark/1.png": "df6766c4c21085958a09bb4f981e9477faf3b9b3d32bd79001f1408c34eb16c7",
   "dark/2.png": "fc752efe90de761f8bf4f6c124b64a7bd40cc5029fc9b4c39845e55e7891ab1c",
   "dark/3.png": "c86537f4929edc33dd39b825bd381a641225c771a42e535481f8b85275370187",
   "dark/4.png": "e2ed66c23b45cd4bd211ddc142b164826f76ec32f0973db031c516ba32104713",
   "dark/5.png": "babaf7fac8b1560add4dc840cee20d02155fd9e09ba0ce2c2ff303aca72fb145",
-  "dark/seen.json": "5ad2aa334c487dc3a319c776b22f1a7e470644395e598f87874c5baab37967b0",
+  "dark/seen.json": "2785afbda0afddae1c9791ed0e578e330c2dcf46aa3ef806d4d4f5312579f28d",
   "resume-at-24-05/0.png": "664c45ab2715e69c0a2a8df7df16bbb4fa902e0e170eeb21bdba4f3a80dc8de8",
   "resume-at-24-05/1.png": "60384d99703b9205ca13c91032b06ad2c3145bc5faab92624fc6905d1d5ef9d5",
   "resume-at-24-05/2.png": "498770ac385227a925364042ea4a2c3490f53bb5b1abc25a16bd21cd7b99cf9c",
   "resume-at-24-05/3.png": "242bdac772fd6a8479809d73f259039adb2f1456427def445e009526eac4913c",
   "resume-at-24-05/4.png": "498770ac385227a925364042ea4a2c3490f53bb5b1abc25a16bd21cd7b99cf9c",
   "resume-at-24-05/5.png": "1a176bd215545c14f505806c521b074c89d6590535e9216bdd385c887aa34e53",
-  "resume-at-24-05/seen.json": "62cee04e65eac2fce7ea154427893f52cd67e3b5927d3bab13962f7ae4542e94",
+  "resume-at-24-05/seen.json": "90831a7c339bbe834d50beda085ec5d5e058b5826734a488445a43a389c3b356",
   "tabs/0.png": "664c45ab2715e69c0a2a8df7df16bbb4fa902e0e170eeb21bdba4f3a80dc8de8",
   "tabs/1.png": "fe62b36adc77ea1a138fd636c9c4d99f4df6e1208e9e3026703581790fc0cd3c",
   "tabs/2.png": "675b720cfb7ba597f69a4522f78ace4b10695309aa061a3b342faa35a80ad303",
   "tabs/3.png": "7a4b7ea007d0e2fe5b3886bba7b09b9a8143a4db193524808501384d285f7abd",
   "tabs/4.png": "6c1ab0c29ab911c99ba8a005a9b5b48e6f2d4a52f946426725323f9a677c202b",
-  "tabs/seen.json": "18219ff29ea68d37a66da7b21e6f48b46c2e49a3346ec0944580b38bbcebd5af"
+  "tabs/seen.json": "f442cb4267aa8e4208b7636dc9de379ae81faa784264341dc03f92bdd6d08b6e"
  }
 }

@@ -15,7 +15,7 @@ unhusk runs the original once, writes down what it showed, and then holds the po
 - **The profile is empty.** Each flow starts from a first launch, with its own home folder. Three flows are recorded at a time, or one when the app listens on a port of its own or starts a program that goes on running.
 - **Errors are kept.** What the app throws while it is recorded, in a page or in the main process, is printed and stored, and the recording goes on. Only an error in the main process before the app has a window ends it. What goes wrong in a worker, or in a frame that is sandboxed or from another site, is not seen.
 
-After every step it stores a screenshot, the visible words with their positions, and the computed styles of everything painted, with the placeholders of empty fields (`seen.json`). The styles are not compared. They are there for whoever writes the port: exact colours, sizes and fonts, without guessing from a picture.
+After every step it stores a screenshot, the visible words with their positions, and the computed styles of everything painted (`seen.json`). Those include what a stylesheet puts before and after an element, such as a dot or an icon, and the placeholders of empty fields. The styles are not compared. They are there for whoever writes the port: exact colours, sizes and fonts, without guessing from a picture.
 
 V8's coverage shows which of the app's functions no flow ran. That list is the best hint for the next flow to write.
 

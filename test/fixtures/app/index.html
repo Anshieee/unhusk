@@ -7,7 +7,14 @@
   .list { height: 40px; overflow: hidden } .list p { height: 20px; margin: 0 }
   .quiet { position: absolute; width: 1px; height: 1px; overflow: hidden }
   [popover] { inset: auto 0 0 auto }
+  .mark { position: absolute; right: 12px; width: 20px; height: 10px }
+  #shade { top: 12px; box-shadow: 0 1px 2px rgb(1, 2, 3) } #line { top: 32px; outline: 2px solid rgb(4, 5, 6); outline-offset: 3px }
+  #dot { top: 52px } #dot::before { content: ""; position: absolute; left: 2px; top: 1px; width: 6px; height: 6px; border-radius: 3px; background: rgb(7, 8, 9) }
+  #tick { top: 72px } #tick::after { content: ""; display: block; width: 5px; height: 8px; border: solid; border-width: 0 2px 2px 0; transform: translateX(3px) rotate(90deg) }
+  #house { top: 92px } #house::before { content: "\e014"; font-family: "Material Icons"; color: rgb(10, 11, 12) }
+  #plain { top: 112px } #plain::before, #plain::after { content: " "; display: table; clear: both } #plain::after { content: ""; width: 0; height: 2px; background: red }
 </style>
+<i id="shade" class="mark"></i><i id="line" class="mark"></i><i id="dot" class="mark"></i><i id="tick" class="mark"></i><i id="house" class="mark"></i><i id="plain" class="mark"></i>
 <p id="keys">none</p><p id="answer">Waiting</p><p id="motion"></p><p id="told"></p><p id="late"></p>
 <input id="field" size="8" placeholder="Your name"> <button id="ask">Ask</button> <button id="reach">Reach</button> <button id="throw">Throw</button>
 <button id="save">Save</button> <button id="time">Time</button> <button id="never">Never</button> <a id="next" href="next.html">Next</a> <button id="soon">Soon</button>

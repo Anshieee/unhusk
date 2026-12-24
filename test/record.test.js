@@ -197,6 +197,18 @@ test("text that a stylesheet places freely has its place", () => {
   assert.deepEqual(text.find((t) => t.text === "Sale").rect, [x + 1 + 100 - 4 - 40, y + 1 - 3, 40, 12]);
 });
 
+test("a shadow or an outline alone is written down, and what a stylesheet puts before and after an element", () => {
+  const { elements } = seen("keys")[0], [shade, line, dot, tick, house, plain] = ["shade", "line", "dot", "tick", "house", "plain"].map((id) => elements.find((e) => e.path === `#${id}`));
+  assert.deepEqual([shade.shadow, line.outline, line.outlineOffset], ["rgb(1, 2, 3) 0px 1px 2px 0px", "2px solid rgb(4, 5, 6)", "3px"]);
+  assert.deepEqual([dot.before.rect, dot.before.background, dot.before.radius, dot.after], [[dot.rect[0] + 2, dot.rect[1] + 1, 6, 6], "rgb(7, 8, 9)", "3px", undefined]);
+  assert.deepEqual([tick.after.size, tick.after.border.map((b) => b[0]), tick.after.transform], [[7, 10], [0, 2, 2, 0], "matrix(0, 1, -1, 0, 0, 0)"]);
+  assert.deepEqual([house.before.content, house.before.color], ['"\\e014"', "rgb(10, 11, 12)"]);
+  assert.equal(plain, undefined);
+  assert.equal(elements.find((e) => e.before?.content === '"New "')?.after.content, '" of two" / "spoken"');
+  // The ring around what has the focus is an outline.
+  assert.match(seen("keys")[1].elements.find((e) => e.path === "#field").outline, /^\d+px auto rgb/);
+});
+
 test("words the browser adds are read", () => {
   const t = words(seen("keys")[0]);
   for (const x of ["Izmir", "Submit", "03/05/2024", "02:30 PM", "March 2024", "03/05/2024, 02:30 PM"]) assert.ok(t.includes(x), `${x} is not in ${t.join("|")}`);

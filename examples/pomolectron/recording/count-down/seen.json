@@ -37,7 +37,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > nav",
     "rect": [
@@ -47,36 +46,6 @@
      36
     ],
     "tag": "nav"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
    },
    {
     "background": "rgba(0, 0, 0, 0)",
@@ -113,9 +82,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e017\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(1) > i",
     "rect": [
@@ -161,9 +135,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e086\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > a:nth-of-type(1) > i",
     "rect": [
@@ -209,9 +188,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e031\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(2) > i",
     "rect": [
@@ -258,7 +242,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > ul",
     "rect": [
@@ -371,21 +354,6 @@
    {
     "background": "rgba(0, 0, 0, 0)",
     "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(1)",
-    "rect": [
-     0,
-     66,
-     300,
-     107
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
     "font": "500 70px/77px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
     "paints": false,
     "path": "#time",
@@ -396,36 +364,6 @@
      77
     ],
     "tag": "h1"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2)",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2) > div > div",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
    },
    {
     "background": "rgb(51, 122, 183)",
@@ -462,9 +400,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e072\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#start > span",
     "rect": [
@@ -510,9 +453,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e030\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#reset > span",
     "rect": [
@@ -617,7 +565,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > nav",
     "rect": [
@@ -627,36 +574,6 @@
      36
     ],
     "tag": "nav"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
    },
    {
     "background": "rgba(0, 0, 0, 0)",
@@ -693,9 +610,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e017\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(1) > i",
     "rect": [
@@ -741,9 +663,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e086\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > a:nth-of-type(1) > i",
     "rect": [
@@ -789,9 +716,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e031\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(2) > i",
     "rect": [
@@ -838,7 +770,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > ul",
     "rect": [
@@ -951,21 +882,6 @@
    {
     "background": "rgba(0, 0, 0, 0)",
     "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(1)",
-    "rect": [
-     0,
-     66,
-     300,
-     107
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
     "font": "500 70px/77px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
     "paints": false,
     "path": "#time",
@@ -976,36 +892,6 @@
      77
     ],
     "tag": "h1"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2)",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2) > div > div",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
    },
    {
     "background": "rgb(68, 157, 68)",
@@ -1042,9 +928,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e073\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#stop > span",
     "rect": [
@@ -1090,9 +981,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e030\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#reset > span",
     "rect": [
@@ -1197,7 +1093,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > nav",
     "rect": [
@@ -1207,36 +1102,6 @@
      36
     ],
     "tag": "nav"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
    },
    {
     "background": "rgba(0, 0, 0, 0)",
@@ -1273,9 +1138,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e017\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(1) > i",
     "rect": [
@@ -1321,9 +1191,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e086\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > a:nth-of-type(1) > i",
     "rect": [
@@ -1369,9 +1244,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e031\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(2) > i",
     "rect": [
@@ -1418,7 +1298,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > ul",
     "rect": [
@@ -1531,21 +1410,6 @@
    {
     "background": "rgba(0, 0, 0, 0)",
     "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(1)",
-    "rect": [
-     0,
-     66,
-     300,
-     107
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
     "font": "500 70px/77px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
     "paints": false,
     "path": "#time",
@@ -1556,36 +1420,6 @@
      77
     ],
     "tag": "h1"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2)",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2) > div > div",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
    },
    {
     "background": "rgb(68, 157, 68)",
@@ -1622,9 +1456,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e073\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#stop > span",
     "rect": [
@@ -1670,9 +1509,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e030\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#reset > span",
     "rect": [
@@ -1777,7 +1621,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > nav",
     "rect": [
@@ -1787,36 +1630,6 @@
      36
     ],
     "tag": "nav"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
    },
    {
     "background": "rgba(0, 0, 0, 0)",
@@ -1853,9 +1666,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e017\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(1) > i",
     "rect": [
@@ -1901,9 +1719,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e086\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > a:nth-of-type(1) > i",
     "rect": [
@@ -1949,9 +1772,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e031\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(2) > i",
     "rect": [
@@ -1998,7 +1826,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > ul",
     "rect": [
@@ -2111,21 +1938,6 @@
    {
     "background": "rgba(0, 0, 0, 0)",
     "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(1)",
-    "rect": [
-     0,
-     66,
-     300,
-     107
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
     "font": "500 70px/77px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
     "paints": false,
     "path": "#time",
@@ -2136,36 +1948,6 @@
      77
     ],
     "tag": "h1"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2)",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2) > div > div",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
    },
    {
     "background": "rgb(40, 96, 144)",
@@ -2202,9 +1984,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e072\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#start > span",
     "rect": [
@@ -2250,9 +2037,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e030\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#reset > span",
     "rect": [
@@ -2357,7 +2149,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > nav",
     "rect": [
@@ -2367,36 +2158,6 @@
      36
     ],
     "tag": "nav"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
    },
    {
     "background": "rgba(0, 0, 0, 0)",
@@ -2433,9 +2194,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e017\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(1) > i",
     "rect": [
@@ -2481,9 +2247,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e086\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > a:nth-of-type(1) > i",
     "rect": [
@@ -2529,9 +2300,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e031\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(2) > i",
     "rect": [
@@ -2578,7 +2354,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > ul",
     "rect": [
@@ -2691,21 +2466,6 @@
    {
     "background": "rgba(0, 0, 0, 0)",
     "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(1)",
-    "rect": [
-     0,
-     66,
-     300,
-     107
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
     "font": "500 70px/77px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
     "paints": false,
     "path": "#time",
@@ -2716,36 +2476,6 @@
      77
     ],
     "tag": "h1"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2)",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2) > div > div",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
    },
    {
     "background": "rgb(40, 96, 144)",
@@ -2782,9 +2512,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e072\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#start > span",
     "rect": [
@@ -2830,9 +2565,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e030\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#reset > span",
     "rect": [
@@ -2937,7 +2677,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > nav",
     "rect": [
@@ -2947,36 +2686,6 @@
      36
     ],
     "tag": "nav"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
    },
    {
     "background": "rgba(0, 0, 0, 0)",
@@ -3013,9 +2722,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e017\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(1) > i",
     "rect": [
@@ -3061,9 +2775,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e086\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > a:nth-of-type(1) > i",
     "rect": [
@@ -3109,9 +2828,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e031\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(2) > i",
     "rect": [
@@ -3158,7 +2882,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > ul",
     "rect": [
@@ -3271,21 +2994,6 @@
    {
     "background": "rgba(0, 0, 0, 0)",
     "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(1)",
-    "rect": [
-     0,
-     66,
-     300,
-     107
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
     "font": "500 70px/77px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
     "paints": false,
     "path": "#time",
@@ -3296,36 +3004,6 @@
      77
     ],
     "tag": "h1"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2)",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2) > div > div",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
    },
    {
     "background": "rgb(68, 157, 68)",
@@ -3362,9 +3040,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e073\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#stop > span",
     "rect": [
@@ -3410,9 +3093,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e030\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#reset > span",
     "rect": [
@@ -3517,7 +3205,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > nav",
     "rect": [
@@ -3527,36 +3214,6 @@
      36
     ],
     "tag": "nav"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
    },
    {
     "background": "rgba(0, 0, 0, 0)",
@@ -3593,9 +3250,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e017\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(1) > i",
     "rect": [
@@ -3641,9 +3303,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e086\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > a:nth-of-type(1) > i",
     "rect": [
@@ -3689,9 +3356,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e031\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(2) > i",
     "rect": [
@@ -3738,7 +3410,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > ul",
     "rect": [
@@ -3851,21 +3522,6 @@
    {
     "background": "rgba(0, 0, 0, 0)",
     "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(1)",
-    "rect": [
-     0,
-     66,
-     300,
-     107
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
     "font": "500 70px/77px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
     "paints": false,
     "path": "#time",
@@ -3876,36 +3532,6 @@
      77
     ],
     "tag": "h1"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2)",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2) > div > div",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
    },
    {
     "background": "rgb(68, 157, 68)",
@@ -3942,9 +3568,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e073\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#stop > span",
     "rect": [
@@ -3990,9 +3621,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e030\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#reset > span",
     "rect": [
@@ -4097,7 +3733,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > nav",
     "rect": [
@@ -4107,36 +3742,6 @@
      36
     ],
     "tag": "nav"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/26px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "body > nav > div > div",
-    "rect": [
-     0,
-     0,
-     300,
-     35
-    ],
-    "tag": "div"
    },
    {
     "background": "rgba(0, 0, 0, 0)",
@@ -4173,9 +3778,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e017\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(1) > i",
     "rect": [
@@ -4221,9 +3831,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e086\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > a:nth-of-type(1) > i",
     "rect": [
@@ -4269,9 +3884,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e031\"",
+     "font": "400 14px/14px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 14px/14px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "body > nav > div > div > button:nth-of-type(2) > i",
     "rect": [
@@ -4318,7 +3938,6 @@
     ],
     "color": "rgb(51, 51, 51)",
     "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
     "paints": true,
     "path": "body > ul",
     "rect": [
@@ -4431,21 +4050,6 @@
    {
     "background": "rgba(0, 0, 0, 0)",
     "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(1)",
-    "rect": [
-     0,
-     66,
-     300,
-     107
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
     "font": "500 70px/77px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
     "paints": false,
     "path": "#time",
@@ -4456,36 +4060,6 @@
      77
     ],
     "tag": "h1"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2)",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
-   },
-   {
-    "background": "rgba(0, 0, 0, 0)",
-    "color": "rgb(51, 51, 51)",
-    "font": "400 14px/20px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
-    "icon": true,
-    "paints": true,
-    "path": "#pomodoro > div:nth-of-type(2) > div > div",
-    "rect": [
-     0,
-     173,
-     300,
-     52.57
-    ],
-    "tag": "div"
    },
    {
     "background": "rgb(51, 122, 183)",
@@ -4522,9 +4096,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e072\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#start > span",
     "rect": [
@@ -4557,6 +4136,8 @@
     ],
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/28.5714px \"Helvetica Neue\", Helvetica, Arial, sans-serif",
+    "outline": "5px auto rgb(229, 151, 0)",
+    "outlineOffset": "-2px",
     "paints": true,
     "path": "#reset",
     "radius": "4px",
@@ -4570,9 +4151,14 @@
    },
    {
     "background": "rgba(0, 0, 0, 0)",
+    "before": {
+     "background": "rgba(0, 0, 0, 0)",
+     "color": "rgb(255, 255, 255)",
+     "content": "\"\\e030\"",
+     "font": "400 20px/20px \"Glyphicons Halflings\""
+    },
     "color": "rgb(255, 255, 255)",
     "font": "400 20px/20px \"Glyphicons Halflings\"",
-    "icon": true,
     "paints": true,
     "path": "#reset > span",
     "rect": [

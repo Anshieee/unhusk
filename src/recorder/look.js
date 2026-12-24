@@ -52,10 +52,38 @@
     const around = (a, b) => (c.boxSizing === "border-box" ? 0 : n(`padding${a}`, `padding${b}`, `border${a}Width`, `border${b}Width`));
     return { x: x + n("left", "marginLeft") + m.e, y: y + n("top", "marginTop") + m.f, width: n("width") + around("Left", "Right"), height: n("height") + around("Top", "Bottom") };
   };
+  /** Whether anything of a box itself can be seen, and the styles that a port needs of it. */
+  const styles = (c) => {
+    const edges = ["Top", "Right", "Bottom", "Left"].map((s) => [parseFloat(c[`border${s}Width`]), c[`border${s}Color`]]), image = c.backgroundImage !== "none";
+    const border = edges.some((x) => x[0]), shadow = c.boxShadow !== "none", outline = c.outlineStyle !== "none" && parseFloat(c.outlineWidth) > 0;
+    const draws = image || border || shadow || outline || c.backgroundColor !== "rgba(0, 0, 0, 0)";
+    return [draws, {
+      color: c.color, background: c.backgroundColor, image: image ? c.backgroundImage.slice(0, 200) : undefined,
+      font: `${c.fontWeight} ${c.fontSize}/${c.lineHeight} ${c.fontFamily}`, border: border ? edges : undefined,
+      radius: c.borderRadius === "0px" ? undefined : c.borderRadius, shadow: shadow ? c.boxShadow : undefined,
+      outline: outline ? `${c.outlineWidth} ${c.outlineStyle} ${c.outlineColor}` : undefined, outlineOffset: outline && c.outlineOffset !== "0px" ? c.outlineOffset : undefined,
+      opacity: c.opacity === "1" ? undefined : c.opacity,
+    }];
+  };
+  /** Whether a stylesheet puts something before or after an element that can be seen. */
+  const puts = (c) => !(/^(none|normal)$/.test(c.content) || c.display === "none" || c.visibility !== "visible" || c.opacity === "0");
+  /** The box of that, unless it is empty and draws nothing. In the flow it has a size, but no script can ask for its place. */
+  const extra = (e, where, from) => {
+    const c = getComputedStyle(e, where);
+    if (!puts(c)) return;
+    const [draws, look] = styles(c), free = from[c.position], at = placed(c, free ?? [0, 0]), flat = !(at.width && at.height), empty = /^"\s*"/.test(c.content);
+    if (empty && !(draws && (!flat || look.shadow || look.outline))) return;
+    const turned = new DOMMatrix(c.transform);
+    turned.e = turned.f = 0; // The box has moved already.
+    return {
+      content: empty ? undefined : c.content.slice(0, 200).replace(/[\uE000-\uF8FF]/g, (x) => `\\${x.charCodeAt().toString(16)}`),
+      rect: free ? box(at) : undefined, size: free || flat ? undefined : box(at).slice(2), ...look, transform: turned.isIdentity ? undefined : turned.toString(),
+    };
+  };
   /** Text a stylesheet puts before or after an element. Counters are not read. `from` is where placed things begin. */
   const added = (e, where, from) => {
     const c = getComputedStyle(e, where);
-    if (/^(none|normal)$/.test(c.content) || c.display === "none" || c.visibility !== "visible" || c.opacity === "0" || icons(c)) return;
+    if (!puts(c) || icons(c)) return;
     let said = "";
     for (const part of c.content.match(/"(?:[^"\\]|\\.)*"|[^"\s]+/g)) {
       if (part === "/") break; // What follows is for screen readers.
@@ -93,29 +121,21 @@
     const r = e.getBoundingClientRect();
     const mine = TOP && e.matches(TOP) ? all : (area[c.position] ?? area.flow);
     const here = shown && inside(r, mine);
+    const holds = ["transform", "translate", "rotate", "scale", "filter", "backdropFilter", "perspective"].some((k) => (c[k] ?? "none") !== "none") || /layout|paint|strict|content/.test(c.contain) || /transform|filter|perspective/.test(c.willChange);
+    const start = { absolute: holds || c.position !== "static" ? corner(e, c) : from.absolute, fixed: holds ? corner(e, c) : from.fixed };
     if (here) {
-      const edges = ["Top", "Right", "Bottom", "Left"].map((s) => [parseFloat(c[`border${s}Width`]), c[`border${s}Color`]]);
-      const bg = c.backgroundColor !== "rgba(0, 0, 0, 0)" || c.backgroundImage !== "none";
-      const icon = ["::before", "::after"].some((p) => !["none", "normal", '""'].includes(getComputedStyle(e, p).content));
-      const paints = bg || edges.some((x) => x[0]) || icon || /^(img|svg|canvas|video|input|textarea|select|progress)$/i.test(e.tagName);
+      const [draws, look] = styles(c), [first, last] = ["::before", "::after"].map((where) => extra(e, where, start));
+      const paints = draws || Boolean(first ?? last) || /^(img|svg|canvas|video|input|textarea|select|progress)$/i.test(e.tagName);
       if (/^(input|textarea|select)$/i.test(e.tagName) && clean(label(e))) text.push({ text: clean(label(e)), rect: box(r), rtl: rtl(c) });
       const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
       if (paints || own || e.onclick || c.cursor === "pointer")
-        elements.push({
-          path: path(e), tag: e.tagName.toLowerCase(), rect: box(r), paints, color: c.color, background: c.backgroundColor,
-          image: c.backgroundImage === "none" ? undefined : c.backgroundImage.slice(0, 200),
-          font: `${c.fontWeight} ${c.fontSize}/${c.lineHeight} ${c.fontFamily}`, border: edges.some((x) => x[0]) ? edges : undefined,
-          radius: c.borderRadius === "0px" ? undefined : c.borderRadius, shadow: c.boxShadow === "none" ? undefined : c.boxShadow,
-          opacity: c.opacity === "1" ? undefined : c.opacity, icon: icon || undefined, placeholder: (!e.value && e.placeholder) || undefined,
-        });
+        elements.push({ path: path(e), tag: e.tagName.toLowerCase(), rect: box(r), paints, ...look, before: first, after: last, placeholder: (!e.value && e.placeholder) || undefined });
     }
     // The window itself scrolls what overflows the page, so the page's own box cuts nothing.
     const cuts = e !== document.body && c.display !== "contents" && c.display !== "inline" ? c : {};
     const [across, down] = ["overflowX", "overflowY"].map((o) => (cuts[o] ?? "visible") !== "visible");
     const flow = across || down ? cut(mine, across ? r.left : -Infinity, down ? r.top : -Infinity, across ? r.right : Infinity, down ? r.bottom : Infinity) : mine;
-    const holds = ["transform", "translate", "rotate", "scale", "filter", "backdropFilter", "perspective"].some((k) => (c[k] ?? "none") !== "none") || /layout|paint|strict|content/.test(c.contain) || /transform|filter|perspective/.test(c.willChange);
     const next = { flow, absolute: holds || c.position !== "static" ? flow : area.absolute, fixed: holds ? flow : area.fixed };
-    const start = { absolute: holds || c.position !== "static" ? corner(e, c) : from.absolute, fixed: holds ? corner(e, c) : from.fixed };
     if (here) added(e, "::before", start);
     // Text that is not in an element of its own has a place on the page even where it is not drawn.
     const shut = c.contentVisibility === "hidden" || (e.tagName === "DETAILS" && !e.open);
