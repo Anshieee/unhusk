@@ -113,6 +113,14 @@ test("measure starts nothing when one of the two is not a program", { skip: proc
   assert.doesNotMatch(said, /Windows will open/);
 });
 
+test("what lies in the app's folder but is not the app's is not weighed as the app", () => {
+  const app = { "package.json": {}, "index.js": "x".repeat(1000), "target/page.js": "x".repeat(200) }, port = { check: "port/target/debug/notes", release: "port/target/release/notes" };
+  const others = { "unhusk.json": { ...plan, app: ".", electron: "../runtime/electron", port }, "recording/a/0.png": "x", "accepted.json": {}, ".git/HEAD": "x", "node_modules/vite/a.js": "x", "port/Cargo.toml": "", "port/src/main.rs": "x", "port/target/debug/notes": "x".repeat(9000), "port/target/release/notes": "x".repeat(4000) };
+  folder("runtime", { electron: "" });
+  const { sides } = JSON.parse(unhusk("measure", "--size", "--json", "-C", folder("within", { ...app, ...others })).said);
+  assert.deepEqual([sides.electron.bytes, sides.port.bytes], [2 + 1000 + 200, 4000]);
+});
+
 test("a mistake is told without a stack, and one of unhusk itself with it", () => {
   const broken = unhusk("scan", folder("broken", { "package.json": "{" }));
   assert.equal(broken.code, 2);

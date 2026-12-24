@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
-import { findElectron, openResults } from "./record.js";
+import { findElectron, foreign, idle, openResults } from "./record.js";
 import { Problem, bold, dim, finallyDo, readJson, sha256, table, writeJson, yellow } from "./util.js";
 
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -100,9 +100,9 @@ export async function measure(plan, { runs = 10, sizeOnly = false }, log) {
   const bundle = /^(.*?\.app)\//.exec(electron)?.[1] ?? path.dirname(electron);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-")), profile = path.join(tmp, "profile");
   const drop = finallyDo(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));
-  const left = [...[".git", "target"].map((d) => path.join(plan.app, d)), plan.recording, plan.results, plan.accepted];
+  const other = foreign(plan);
   const sides = [
-    { side: "electron", cmd: [electron, `--user-data-dir=${profile}`, plan.measure?.electron ?? plan.app], files: [bundle, plan.app, ...packages(plan.app)], skip: (p) => path.basename(p) === "node_modules" || left.includes(p) },
+    { side: "electron", cmd: [electron, `--user-data-dir=${profile}`, plan.measure?.electron ?? plan.app], files: [bundle, plan.app, ...packages(plan.app)], skip: (p) => idle(path.basename(p), p) || other(p) },
     { side: "port", cmd: [plan.port.release, ...plan.port.args, ...(plan.measure?.port ?? [])], files: [plan.port.release] },
   ];
   if (!sizeOnly) for (const { cmd: [program] } of sides) if (!startable(program)) throw new Problem(`${program} is not a program that can be started`);

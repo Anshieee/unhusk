@@ -110,26 +110,30 @@ function crate(plan, home) {
 }
 
 /** Folders of an app that it does not run anything from. Only Cargo's "target" is one, and any other may have that name too. */
-const idle = (name, dir) => /^(node_modules|\.git)$/.test(name) || (name === "target" && ["CACHEDIR.TAG", "../Cargo.toml"].some((f) => fs.existsSync(path.join(dir, f))));
+export const idle = (name, dir) => /^(node_modules|\.git)$/.test(name) || (name === "target" && ["CACHEDIR.TAG", "../Cargo.toml"].some((f) => fs.existsSync(path.join(dir, f))));
 
 /** Files that systems leave in every folder they show. */
 const LITTER = /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/;
 
-/** Every file the app may run, built files included, with its hash. What unhusk and the port write is left out. */
+/** Tells what is not the app's in its folders: what unhusk wrote, the port, and what systems leave there. */
+export function foreign(plan, homes = [plan.app]) {
+  const ours = [plan.recording, `${plan.recording}.new`, plan.results, plan.accepted, `${plan.accepted}.json`, plan.file, ...homes.map((d) => crate(plan, d))].filter(Boolean);
+  const shared = homes.filter((d) => fs.existsSync(path.join(d, "Cargo.toml"))); // The port lies in the same folder.
+  return (f) => ours.some((o) => inside(f, o)) || (/(\.rs|[\\/]Cargo\.(toml|lock))$/.test(f) && shared.some((d) => inside(f, d))) || LITTER.test(path.basename(f));
+}
+
+/** Every file the app may run, built files included, with its hash. */
 function sources(plan) {
   const app = fs.realpathSync(plan.app), been = new Set();
   // A page from elsewhere comes with what lies around it.
-  const homes = [plan.app, ...(plan.page && !inside(plan.page, plan.app) ? [path.dirname(plan.page)] : [])];
-  const ours = [plan.recording, `${plan.recording}.new`, plan.results, plan.accepted, `${plan.accepted}.json`, plan.file, ...homes.map((d) => crate(plan, d))].filter(Boolean);
-  const shared = homes.filter((d) => fs.existsSync(path.join(d, "Cargo.toml"))); // The port lies in the same folder.
-  const mine = (f) => ours.some((o) => inside(f, o)) || (/(\.rs|[\\/]Cargo\.(toml|lock))$/.test(f) && shared.some((d) => inside(f, d))) || LITTER.test(path.basename(f));
+  const homes = [plan.app, ...(plan.page && !inside(plan.page, plan.app) ? [path.dirname(plan.page)] : [])], other = foreign(plan, homes);
   // A link may lead to all programs of the system. A folder counts when it lies next to the app or in it, once.
   const follow = (link) => {
     const to = fs.existsSync(link) && fs.realpathSync(link);
     return to && (!fs.statSync(to).isDirectory() || (inside(to, path.dirname(app)) && !inside(app, to) && !been.has(to) && Boolean(been.add(to))));
   };
   const files = new Set(homes.flatMap((d) => [...walk(d, idle, follow)]));
-  return [...files].filter((f) => !mine(f)).map((f) => `${path.relative(plan.app, f).split(path.sep).join("/")} ${sha256(fs.readFileSync(f))}`);
+  return [...files].filter((f) => !other(f)).map((f) => `${path.relative(plan.app, f).split(path.sep).join("/")} ${sha256(fs.readFileSync(f))}`);
 }
 const whole = (files) => sha256(files.join("\n"));
 /** Tells one version of the app from the next. */
