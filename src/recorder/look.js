@@ -91,9 +91,11 @@
     const holds = ["transform", "translate", "rotate", "scale", "filter", "backdropFilter", "perspective"].some((k) => (c[k] ?? "none") !== "none") || /layout|paint|strict|content/.test(c.contain) || /transform|filter|perspective/.test(c.willChange);
     const next = { flow, absolute: holds || c.position !== "static" ? flow : area.absolute, fixed: holds ? flow : area.fixed };
     if (here) added(e, "::before");
+    // Text that is not in an element of its own has a place on the page even where it is not drawn.
+    const shut = c.contentVisibility === "hidden" || (e.tagName === "DETAILS" && !e.open);
     for (const n of drawn(e)) {
       if (n.nodeType === 1) walk(n, next);
-      else if (shown && n.nodeType === 3 && clean(n.textContent) && !icons(c)) {
+      else if (shown && !shut && n.nodeType === 3 && clean(n.textContent) && !icons(c)) {
         const g = document.createRange();
         g.selectNodeContents(n);
         const q = g.getBoundingClientRect();
