@@ -28,6 +28,9 @@ export const writeJson = (file, value) => {
 };
 export const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 
+/** Whether a file or folder is this folder, or somewhere in it. */
+export const inside = (file, dir) => (file + path.sep).startsWith(dir + path.sep);
+
 /** Files under a folder, in a fixed order. `skip` matches folder names. */
 export function* walk(dir, skip = /^(node_modules|\.git)$/) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {

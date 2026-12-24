@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { planKey } from "./plan.js";
-import { Problem, bold, dim, finallyDo, homeAt, pool, readJson, sha256, walk, writeJson, yellow } from "./util.js";
+import { Problem, bold, dim, finallyDo, homeAt, inside, pool, readJson, sha256, walk, writeJson, yellow } from "./util.js";
 
 /** Electron's major version, from the file that comes with it. Infinity when there is none. */
 function major(electron) {
@@ -105,7 +105,7 @@ export function runApp(plan, extra, signal) {
 /** The Rust project of the port, when it sits inside the app's folder. */
 function crate(plan) {
   if (!plan.port?.check) return null;
-  for (let d = path.dirname(plan.port.check); d !== path.dirname(d) && d !== plan.app; d = path.dirname(d)) if (fs.existsSync(path.join(d, "Cargo.toml"))) return d;
+  for (let d = path.dirname(plan.port.check); d !== plan.app && inside(d, plan.app); d = path.dirname(d)) if (fs.existsSync(path.join(d, "Cargo.toml"))) return d;
   return null;
 }
 
@@ -117,7 +117,7 @@ const sources = (plan) => {
   const h = [];
   const ours = [plan.recording, `${plan.recording}.new`, plan.results, plan.accepted, `${plan.accepted}.json`, plan.file, crate(plan)].filter(Boolean);
   const rust = fs.existsSync(path.join(plan.app, "Cargo.toml")); // The port shares the app's own folder.
-  const mine = (f) => ours.some((o) => f === o || f.startsWith(o + path.sep)) || (rust && /(\.rs|[\\/]Cargo\.(toml|lock))$/.test(f));
+  const mine = (f) => ours.some((o) => inside(f, o)) || (rust && /(\.rs|[\\/]Cargo\.(toml|lock))$/.test(f));
   for (const f of walk(plan.app, /^(node_modules|\.git|target)$/)) if (!mine(f) && !LITTER.test(path.basename(f))) h.push(path.relative(plan.app, f).split(path.sep).join("/") + " " + sha256(fs.readFileSync(f)));
   return sha256(h.join("\n"));
 };

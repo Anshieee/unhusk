@@ -7,6 +7,7 @@ import { after, describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { accept, check, lastCheck } from "../src/check.js";
 import { loadPlan } from "../src/plan.js";
+import { openRecording } from "../src/record.js";
 import { report } from "../src/report.js";
 
 const root = path.join(import.meta.dirname, "..");
@@ -168,6 +169,15 @@ test("an edited recording, a changed plan and a changed app are refused", async 
   p = project();
   fs.appendFileSync(path.join(p.dir, "electron/index.html"), "<!-- -->");
   await assert.rejects(run(p), /Electron app changed/);
+});
+
+test("the port's project may lie around the app", () => {
+  const p = project();
+  fs.writeFileSync(path.join(p.dir, "Cargo.toml"), "");
+  p.edit((x) => (x.port.check = "target/debug/port"));
+  openRecording(p.plan());
+  fs.appendFileSync(path.join(p.dir, "electron/index.html"), " ");
+  assert.throws(() => openRecording(p.plan()), /Electron app changed/);
 });
 
 test("looser limits do not need a new recording", async () => {
