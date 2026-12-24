@@ -70,6 +70,7 @@ function launcher(dir) {
 export async function measure(plan, { runs = 10, sizeOnly = false }, log) {
   if (!plan.port?.release) throw new Problem('unhusk.json needs "port": { "release": "path/to/the/release/build" }');
   if (!fs.existsSync(plan.port.release)) throw new Problem(`there is no release build at ${plan.port.release}`);
+  if (!fs.statSync(plan.port.release).isFile() && !/\.app$/.test(plan.port.release)) throw new Problem(`${plan.port.release} is a folder. "release" in "port" has to name the program in it, such as port/target/release/NAME`);
   if (process.platform === "win32" && !sizeOnly) throw new Problem("only measure --size works on Windows yet");
   if (!Number.isInteger(runs) || runs < 1) throw new Problem("--runs must be 1 or more");
   const electron = findElectron(plan);

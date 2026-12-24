@@ -34,6 +34,7 @@ function holds(plan, l, original, port, carets) {
 function fingerprint(plan) {
   if (!plan.port?.check) throw new Problem('unhusk.json needs "port": { "check": "path/to/the/debug/build" }');
   if (!fs.existsSync(plan.port.check)) return null;
+  if (!fs.statSync(plan.port.check).isFile()) throw new Problem(`${plan.port.check} is a folder. "check" in "port" has to name the program in it, such as port/target/debug/NAME`);
   const names = Object.entries(plan.targets).map(([n, t]) => [n, t.port]);
   return createHash("sha256").update(fs.readFileSync(plan.port.check)).update(JSON.stringify([plan.port.args, names])).digest("hex");
 }

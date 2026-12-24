@@ -58,11 +58,13 @@ test("record leaves alone what was put into a recording, and what another progra
 });
 
 test("what is missing is named before anything starts", () => {
-  const app = { "app/package.json": { main: "dist/main.js" } };
-  const said = (name, more) => unhusk("record", "-C", folder(name, { ...app, "unhusk.json": { ...plan, ...more } })).said;
+  const app = { "app/package.json": { main: "dist/main.js" }, "port/Cargo.toml": "" }, port = { check: "port", release: "port" };
+  const said = (name, more, command = ["record"]) => unhusk(...command, "-C", folder(name, { ...app, "unhusk.json": { ...plan, ...more } })).said;
   assert.match(said("typo", { app: "aap" }), /there is no app at .*aap: it has no package\.json/);
   assert.match(said("not-built", {}), /app.dist.main\.js is not there\. If the app has a build step, run that first/);
   assert.match(said("no-page", { page: "dist/index.html" }), /there is no .*dist.index\.html, which is "page"/);
+  assert.match(said("port-folder", { port }, ["check"]), /port is a folder\. "check" in "port" has to name the program/);
+  assert.match(said("release-folder", { port }, ["measure", "--size"]), /port is a folder\. "release" in "port" has to name the program/);
   const lock = folder("other-lock-check", { ...app, "unhusk.json": { ...plan, port: { check: "app/package.json" } }, "recording/lock.json": { locked: true } });
   assert.match(unhusk("check", "-C", lock).said, /there is no recording yet/);
 });
