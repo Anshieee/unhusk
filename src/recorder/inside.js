@@ -69,6 +69,18 @@
     e.preventDefault();
     note("picker", { message: "color" });
   }, true);
+  // These ask the person for a permission.
+  const refuse = (what) => {
+    note("permission", { message: what });
+    return new DOMException("Permission denied", "NotAllowedError");
+  };
+  if (globalThis.MediaDevices) for (const m of ["getUserMedia", "getDisplayMedia"]) MediaDevices.prototype[m] = async () => {
+    throw refuse(m === "getUserMedia" ? "camera or microphone" : "screen recording");
+  };
+  if (globalThis.Geolocation) for (const m of ["getCurrentPosition", "watchPosition"]) Geolocation.prototype[m] = (_found, failed) => {
+    failed?.({ code: 1, message: refuse("location").message, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+  };
+
   // The app gets a clipboard of its own. The person's is neither read nor written.
   const copy = (text) => {
     board.set(String(text));

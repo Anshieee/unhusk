@@ -74,6 +74,7 @@ $("reach").onclick = async () => {
   music.play();
   $("day").showPicker();
   $("colour").click();
+  navigator.mediaDevices.getUserMedia({ audio: true }).catch((e) => say("done", e.name));
   api.write();
   document.execCommand("paste");
   say("same", structuredClone(new Date()) instanceof Date && (await api.ask()) instanceof Date && new Date().constructor === Date ? "dates are dates" : "a date is not a date");

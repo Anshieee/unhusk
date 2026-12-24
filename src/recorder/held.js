@@ -152,6 +152,7 @@ export function hold(quit) {
   dialog.showOpenDialogSync = () => (note("open-dialog"), undefined);
   dialog.showSaveDialog = async () => (note("save-dialog"), { canceled: true });
   dialog.showSaveDialogSync = () => (note("save-dialog"), undefined);
+  dialog.showCertificateTrustDialog = async () => note("message-box", { message: "trust a certificate" });
   electron.Notification.prototype.show = function () {
     note("notification", { title: this.title, body: this.body });
   };
@@ -161,13 +162,24 @@ export function hold(quit) {
   for (const m of ["quit", "exit"]) app[m] = () => note("quit");
   app.relaunch = () => note("relaunch");
   app.showAboutPanel = () => note("about-panel");
-  app.showEmojiPanel = () => {};
   app.moveToApplicationsFolder = () => false;
   Menu.prototype.popup = function () {
     note("menu", { message: this.items.map((i) => i.label).filter(Boolean).join(", ") });
   };
-  app.setLoginItemSettings = () => {};
-  app.setAsDefaultProtocolClient = () => true;
-  app.requestSingleInstanceLock = () => true;
-  for (const m of ["register", "registerAll"]) electron.globalShortcut[m] = () => true;
+  Menu.sendActionToFirstResponder = () => {};
+  if (electron.ShareMenu) electron.ShareMenu.prototype.popup = () => note("menu", { message: "Share" });
+  for (const m of ["setAsDefaultProtocolClient", "removeAsDefaultProtocolClient", "requestSingleInstanceLock"]) app[m] = () => true;
+  const { globalShortcut, systemPreferences } = electron, shortcuts = new Set();
+  Object.assign(globalShortcut, {
+    register: (k) => !!shortcuts.add(k), registerAll: (all) => all.forEach((k) => shortcuts.add(k)), isRegistered: (k) => shortcuts.has(k),
+    unregister: (k) => void shortcuts.delete(k), unregisterAll: () => shortcuts.clear(),
+  });
+  // These ask the person for a permission or a finger.
+  const refuse = (what, answer) => () => (note("permission", { message: what }), answer());
+  Object.assign(systemPreferences, {
+    askForMediaAccess: refuse("camera or microphone", async () => false),
+    promptTouchID: refuse("Touch ID", () => Promise.reject(new Error("Authentication was canceled"))),
+    isTrustedAccessibilityClient: () => false,
+  });
+  electron.desktopCapturer.getSources = refuse("screen recording", async () => []);
 }

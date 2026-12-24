@@ -207,6 +207,11 @@ test("a sound is not heard, but the app is told that it plays, and when it ends"
 
 test("a picker that the app opens is noted", () => assert.deepEqual(held("picker"), ["color", "date"]));
 
+test("a permission that the app asks for is noted and refused", () => {
+  assert.deepEqual(held("permission"), ["camera or microphone"]);
+  has(seen("reach", "clock")[1], "NotAllowedError");
+});
+
 test("the same steps give the same recording", () => {
   assert.deepEqual(seen("keys"), seen("same-keys"));
   const picture = (flow, i) => decode(fs.readFileSync(path.join(dir, "recording", flow, `${i}.png`)));
