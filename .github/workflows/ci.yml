@@ -1,0 +1,36 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-latest, ubuntu-latest], node: [22, 24] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: "${{ matrix.node }}" }
+      - run: npm ci
+      # Ubuntu blocks the sandbox Electron uses unless it is told otherwise.
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm test
+  example:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: npm ci
+      - run: node bin/unhusk.js scan examples/notes/electron
+      # Fonts differ a little between machines, so record here and hold the port to that.
+      - run: node bin/unhusk.js record -C examples/notes
+      - run: node test/same-words.js
+      - run: cargo build
+        working-directory: examples/notes/port
+      - run: node bin/unhusk.js check -C examples/notes
