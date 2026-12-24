@@ -1,17 +1,17 @@
 // Electron's entry point while recording. It starts the app's own main process, hidden and on a
 // fake clock, sends it real mouse and key input, and saves what it shows.
 import { createRequire, syncBuiltinESMExports } from "node:module";
-import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { Session } from "node:inspector/promises";
 import { pathToFileURL } from "node:url";
 import { KEYS } from "../plan.js";
+import { hold, note, noted, trays } from "./held.js";
 import { startReach } from "./reach.js";
 
 const require = createRequire(import.meta.url);
 const electron = require("electron");
-const { app, shell, dialog } = electron;
+const { app, ipcMain } = electron;
 const here = import.meta.dirname;
 const job = JSON.parse(fs.readFileSync(process.env.UNHUSK_JOB, "utf8"));
 delete process.env.UNHUSK_JOB;
@@ -27,27 +27,8 @@ const quit = (code, m) => {
 };
 process.on("uncaughtException", (e) => quit(1, { error: `the app's main process threw: ${e.stack}` }));
 
-// Nothing the app does while recording leaves this process: links, dialogs and quitting are noted.
-const effects = [];
-const note = (kind, detail) => effects.push({ kind, ...detail });
-shell.openExternal = async (url) => note("open-url", { url: String(url) });
-shell.openPath = async (p) => (note("open-path", { path: String(p) }), "");
-shell.showItemInFolder = (p) => note("show-in-folder", { path: String(p) });
-shell.beep = () => note("beep", {});
-shell.trashItem = async (p) => note("trash", { path: String(p) });
-const { clipboard, ipcMain, autoUpdater } = electron;
-const copied = {};
-for (const [k, what] of Object.entries({ Text: "text", HTML: "html", RTF: "rtf", Bookmark: "bookmark", FindText: "find text", Image: "image" })) {
-  if (!clipboard[`write${k}`]) continue;
-  clipboard[`write${k}`] = (v) => ((copied[k] = v), note("copy", { message: k === "Image" ? "an image" : `${what}: ${String(v).slice(0, 200)}` }));
-  const read = clipboard[`read${k}`]?.bind(clipboard);
-  if (read) clipboard[`read${k}`] = (...a) => copied[k] ?? (k === "Image" ? read(...a) : "");
-}
-clipboard.write = (d) => (Object.assign(copied, { Text: d.text, HTML: d.html }), note("copy", { message: `text: ${String(d.text ?? "").slice(0, 200)}` }));
-clipboard.clear = () => Object.keys(copied).forEach((k) => delete copied[k]);
-for (const m of ["checkForUpdates", "quitAndInstall"]) autoUpdater[m] = () => note("update", {});
-autoUpdater.setFeedURL = () => {};
-app.relaunch = () => note("relaunch", {});
+hold(quit);
+
 // How many questions from pages the main process is still answering.
 let asked = 0;
 for (const m of ["handle", "handleOnce"]) {
@@ -61,39 +42,6 @@ for (const m of ["handle", "handleOnce"]) {
     }
   });
 }
-const opts = (a) => a.find((x) => x && !(x instanceof electron.BrowserWindow)) ?? {};
-dialog.showMessageBox = async (...a) => (note("message-box", { message: opts(a).message ?? "" }), { response: 0, checkboxChecked: false });
-dialog.showMessageBoxSync = (...a) => (note("message-box", { message: opts(a).message ?? "" }), 0);
-dialog.showErrorBox = (title, message) => note("error-box", { title, message });
-dialog.showOpenDialog = async () => (note("open-dialog", {}), { canceled: true, filePaths: [] });
-dialog.showOpenDialogSync = () => (note("open-dialog", {}), undefined);
-dialog.showSaveDialog = async () => (note("save-dialog", {}), { canceled: true });
-dialog.showSaveDialogSync = () => (note("save-dialog", {}), undefined);
-electron.Notification.prototype.show = function () {
-  note("notification", { title: this.title, body: this.body });
-};
-app.quit = () => note("quit", {});
-app.exit = () => note("quit", {});
-app.setLoginItemSettings = () => {};
-app.setAsDefaultProtocolClient = () => true;
-app.requestSingleInstanceLock = () => true;
-electron.globalShortcut.register = () => true;
-
-const trays = new Set();
-const { Tray } = electron;
-for (const m of ["setToolTip", "setContextMenu", "setImage", "setTitle"]) {
-  const old = Tray.prototype[m];
-  Tray.prototype[m] = function (...a) {
-    trays.add(this);
-    return old.apply(this, a);
-  };
-}
-Tray.prototype.on = function (...a) {
-  trays.add(this);
-  return EventEmitter.prototype.on.apply(this, a);
-};
-
-app.dock?.hide();
 app.setPath("userData", job.profile);
 app.setPath("sessionData", job.profile);
 electron.nativeTheme.themeSource = job.dark ? "dark" : "light";
@@ -107,14 +55,6 @@ const windows = [];
 app.on("browser-window-created", (_e, win) => {
   windows.push(win);
   win.on("closed", () => windows.splice(windows.indexOf(win), 1));
-  // On Linux there is no screen to show it on (see record.js), and a hidden window is never drawn.
-  if (process.platform === "linux") win.showInactive();
-  for (const m of ["show", "showInactive", "focus", "maximize", "setFullScreen", "moveTop", "restore"]) win[m] = () => {};
-  if (process.platform !== "linux") {
-    win.setOpacity?.(0);
-    win.hide();
-  } else win.hide = win.minimize = () => {};
-  win.isVisible = () => true;
 });
 app.on("web-contents-created", (_e, wc) => {
   if (!["window", "browserView", "webview"].includes(wc.getType())) return;
@@ -236,7 +176,7 @@ async function observe(wc, file) {
   const { data } = await cdp(wc, "Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
   if (file) fs.writeFileSync(file, Buffer.from(data, "base64"));
   const page = await js(wc, "({ effects: __unhusk.effects.splice(0), errors: __unhusk.errors.splice(0) })");
-  return { ...seen, effects: [...effects.splice(0), ...page.effects], errors: [...thrown.splice(0), ...page.errors] };
+  return { ...seen, effects: [...noted(), ...page.effects], errors: [...thrown.splice(0), ...page.errors] };
 }
 
 async function run() {

@@ -1,0 +1,113 @@
+// What an app may not do while it is recorded: show a window, open a link, touch the clipboard,
+// restart. It is noted instead.
+import Module, { createRequire } from "node:module";
+import { EventEmitter } from "node:events";
+import * as esm from "./esm.js";
+
+const electron = createRequire(import.meta.url)("electron");
+const { app, autoUpdater, clipboard, dialog, shell } = electron;
+
+const effects = [];
+export const note = (kind, detail = {}) => effects.push({ kind, ...detail });
+/** What was noted since the last time. */
+export const noted = () => effects.splice(0);
+
+/** Tray icons that no one sees. A menu bar app opens its window when its icon is clicked. */
+export const trays = new Set();
+class Tray extends EventEmitter {
+  constructor() {
+    super();
+    trays.add(this);
+  }
+  destroy() {
+    trays.delete(this);
+  }
+  isDestroyed() {
+    return !trays.has(this);
+  }
+  getBounds() {
+    return { x: 0, y: 0, width: 22, height: 22 };
+  }
+}
+
+/** Every window starts hidden and stays hidden, so that nothing takes the keyboard from the person. */
+const hidden = (Window, check) => new Proxy(Window, {
+  construct(target, [options], self) {
+    check?.();
+    return Reflect.construct(target, [{ ...options, show: false, opacity: 0, fullscreen: false, kiosk: false, simpleFullscreen: false }], self);
+  },
+});
+
+/** What Electron exports cannot be replaced, so the app gets a stand-in that differs where it has to. */
+function standIn(quit) {
+  for (const m of Object.getOwnPropertyNames(electron.Tray.prototype)) Tray.prototype[m] ??= () => {};
+  const ours = {
+    Tray,
+    BrowserWindow: hidden(electron.BrowserWindow),
+    BaseWindow: electron.BaseWindow && hidden(electron.BaseWindow, () => quit(1, { error: 'the app opens a BaseWindow, which unhusk cannot record yet. "page" in unhusk.json records an HTML file without the main process' })),
+  };
+  const stand = new Proxy(electron, { get: (real, k) => ours[k] ?? real[k] });
+  const load = Module._load;
+  Module._load = function (id, ...rest) {
+    return /^electron(\/main|\/common)?$/.test(id) ? stand : load.call(this, id, ...rest);
+  };
+  const names = Object.keys(electron);
+  if (Module.registerHooks) {
+    esm.initialize(names);
+    Module.registerHooks(esm);
+  } else Module.register?.("./esm.js", { parentURL: import.meta.url, data: names });
+}
+
+export function hold(quit) {
+  standIn(quit);
+  // A second lock on macOS: an app that may not be activated cannot come to the front.
+  app.dock?.hide();
+  app.setActivationPolicy?.("prohibited");
+  if (app.dock) app.dock.show = async () => {};
+  for (const m of ["focus", "show", "setActivationPolicy"]) app[m] = () => {};
+  app.on("browser-window-created", (_e, win) => {
+    // On Linux there is no screen to show it on (see record.js), and a hidden window is never drawn.
+    if (process.platform === "linux") win.showInactive();
+    for (const m of ["show", "showInactive", "focus", "maximize", "setFullScreen", "setSimpleFullScreen", "setKiosk", "setOpacity", "moveTop", "restore"]) win[m] = () => {};
+    if (process.platform === "linux") win.hide = win.minimize = () => {};
+    else win.hide();
+    win.isVisible = () => true;
+  });
+
+  shell.openExternal = async (url) => note("open-url", { url: String(url) });
+  shell.openPath = async (p) => (note("open-path", { path: String(p) }), "");
+  shell.showItemInFolder = (p) => note("show-in-folder", { path: String(p) });
+  shell.beep = () => note("beep");
+  shell.trashItem = async (p) => note("trash", { path: String(p) });
+
+  const copied = {};
+  for (const [k, what] of Object.entries({ Text: "text", HTML: "html", RTF: "rtf", Bookmark: "bookmark", FindText: "find text", Image: "image" })) {
+    if (!clipboard[`write${k}`]) continue;
+    clipboard[`write${k}`] = (v) => ((copied[k] = v), note("copy", { message: k === "Image" ? "an image" : `${what}: ${String(v).slice(0, 200)}` }));
+    const read = clipboard[`read${k}`]?.bind(clipboard);
+    if (read) clipboard[`read${k}`] = (...a) => copied[k] ?? (k === "Image" ? read(...a) : "");
+  }
+  clipboard.write = (d) => (Object.assign(copied, { Text: d.text, HTML: d.html }), note("copy", { message: `text: ${String(d.text ?? "").slice(0, 200)}` }));
+  clipboard.clear = () => Object.keys(copied).forEach((k) => delete copied[k]);
+
+  const opts = (a) => a.find((x) => x && !(x instanceof electron.BrowserWindow)) ?? {};
+  dialog.showMessageBox = async (...a) => (note("message-box", { message: opts(a).message ?? "" }), { response: 0, checkboxChecked: false });
+  dialog.showMessageBoxSync = (...a) => (note("message-box", { message: opts(a).message ?? "" }), 0);
+  dialog.showErrorBox = (title, message) => note("error-box", { title, message });
+  dialog.showOpenDialog = async () => (note("open-dialog"), { canceled: true, filePaths: [] });
+  dialog.showOpenDialogSync = () => (note("open-dialog"), undefined);
+  dialog.showSaveDialog = async () => (note("save-dialog"), { canceled: true });
+  dialog.showSaveDialogSync = () => (note("save-dialog"), undefined);
+  electron.Notification.prototype.show = function () {
+    note("notification", { title: this.title, body: this.body });
+  };
+
+  for (const m of ["checkForUpdates", "quitAndInstall"]) autoUpdater[m] = () => note("update");
+  autoUpdater.setFeedURL = () => {};
+  for (const m of ["quit", "exit"]) app[m] = () => note("quit");
+  app.relaunch = () => note("relaunch");
+  app.setLoginItemSettings = () => {};
+  app.setAsDefaultProtocolClient = () => true;
+  app.requestSingleInstanceLock = () => true;
+  electron.globalShortcut.register = () => true;
+}

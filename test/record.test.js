@@ -8,25 +8,32 @@ import { after, before, test } from "node:test";
 import { loadPlan } from "../src/plan.js";
 import { record } from "../src/record.js";
 
-const fixture = path.join(import.meta.dirname, "fixtures/app");
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
-const seen = (flow) => JSON.parse(fs.readFileSync(path.join(dir, "recording", flow, "seen.json"), "utf8"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
+const dir = path.join(root, "app");
+const seen = (flow, of = "app") => JSON.parse(fs.readFileSync(path.join(root, of, "recording", flow, "seen.json"), "utf8"));
 const words = (look) => look.text.map((t) => t.text);
 let lock;
 
+/** Records one of the apps in fixtures/ in a folder of its own. */
+async function recorded(name, plan) {
+  const file = path.join(root, name, "unhusk.json");
+  fs.cpSync(path.join(import.meta.dirname, "fixtures", name), path.join(root, name, "app"), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ app: "app", electron: createRequire(import.meta.url)("electron"), ...plan }));
+  await record(loadPlan(file), () => {});
+}
+
 before(async () => {
-  fs.cpSync(fixture, path.join(dir, "app"), { recursive: true });
-  fs.writeFileSync(path.join(dir, "unhusk.json"), JSON.stringify({
-    app: "app",
-    electron: createRequire(import.meta.url)("electron"),
+  await recorded("tray", { window: { width: 200, height: 100 }, flows: { start: ["wait 1s"] } });
+  await recorded("app", {
     window: { width: 300, height: 480 },
     targets: { field: "#field", ask: "#ask", reach: "#reach", throw: "#throw", inside: ".inside" },
     flows: { keys: ["click field", "type aB1", "press Escape"], shadow: ["click inside"], "slow answer": ["click ask"], reach: ["click reach"], throws: ["click throw"], long: ["wait 1h"] },
-  }));
-  await record(loadPlan(path.join(dir, "unhusk.json")), () => {});
+  });
   lock = JSON.parse(fs.readFileSync(path.join(dir, "recording/lock.json"), "utf8"));
 });
-after(() => fs.rmSync(dir, { recursive: true, force: true }));
+after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+test("a menu bar app opens its window, and no window shows", () => assert.deepEqual(words(seen("start", "tray")[0]), ["kept hidden"]));
 
 test("typing sends real keys", () => {
   const looks = seen("keys");
