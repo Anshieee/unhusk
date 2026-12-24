@@ -1,7 +1,7 @@
 // Lists what an Electron app uses and what Rune has for it. Reads files, runs nothing.
 import fs from "node:fs";
 import path from "node:path";
-import { Problem, bold, dim, green, red, table, walk, yellow } from "./util.js";
+import { Problem, bold, dim, green, readJson, red, table, walk, yellow } from "./util.js";
 
 const map = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "rune-map.json"), "utf8"));
 const CODE = /\.(c|m)?[jt]sx?$|\.vue$|\.svelte$|\.html?$/;
@@ -39,7 +39,7 @@ function imported(code) {
 
 export function scan(app) {
   if (!fs.existsSync(path.join(app, "package.json"))) throw new Problem(`${app} has no package.json`);
-  const pkg = JSON.parse(fs.readFileSync(path.join(app, "package.json"), "utf8"));
+  const pkg = readJson(path.join(app, "package.json"));
   const found = new Map();
   const add = (kind, name, [status, rune], where) => {
     const k = `${kind} ${name}`;
