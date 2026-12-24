@@ -1,0 +1,27 @@
+[package]
+name = "pomolectron"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[features]
+default = ["full"]
+full = ["rune/default"]
+# What a release needs and nothing else: about 10 MB less.
+lean = ["rune/a11y-tree", "rune/aat", "rune/accessibility", "rune/desktop-shell", "rune/full-runtime", "rune/macos-standard-menus", "rune/metal-backend", "rune/partial-damage", "rune/retained-paint", "rune/text-full", "rune/uber-shaders"]
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false }
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[workspace]
