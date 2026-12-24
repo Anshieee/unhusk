@@ -32,7 +32,7 @@ const ADVICE = [
 const advise = (said) => ADVICE.filter(([re]) => re.test(said)).map(([, what]) => what).join("\n");
 
 /** Starts the app under the recorder once. Every run gets an empty profile, so nothing carries over. */
-export function runApp(plan, extra) {
+export function runApp(plan, extra, signal) {
   const electron = findElectron(plan);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-"));
   const job = {
@@ -48,11 +48,14 @@ export function runApp(plan, extra) {
     const p = spawn(electron, [...flags, path.join(import.meta.dirname, "recorder/main.mjs")], {
       env: { ...process.env, ...homeAt(home), TZ: plan.timezone, UNHUSK_JOB: path.join(tmp, "job.json"), ELECTRON_RUN_AS_NODE: undefined, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"],
     });
+    const kill = () => p.kill();
+    signal?.addEventListener("abort", kill);
     let out = "", err = "";
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err = (err + d).slice(-4000)));
     p.on("error", (e) => reject(new Problem(`could not start ${electron}: ${e.message}`)));
     p.on("close", (code) => {
+      signal?.removeEventListener("abort", kill);
       fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
       const said = out.split("\n").filter((l) => l.startsWith("unhusk {")).map((l) => JSON.parse(l.slice(7))).at(-1);
       if (said?.done) resolve(said);
@@ -103,12 +106,12 @@ export async function record(plan, log) {
 async function recordInto(folder, plan, log) {
   let versions;
   const hosts = new Set(), minified = new Set(), ran = {}, errors = [], empty = [], late = [];
-  await pool(plan.flows, 3, async (flow) => {
+  await pool(plan.flows, 3, async (flow, _i, signal) => {
     const dir = path.join(folder, flow.slug);
     fs.mkdirSync(dir, { recursive: true });
     const steps = flow.steps.map((s) => ({ ...s, selector: s.target && plan.targets[s.target].electron }));
     try {
-      const done = await runApp(plan, { steps, shots: dir, out: path.join(dir, "seen.json") });
+      const done = await runApp(plan, { steps, shots: dir, out: path.join(dir, "seen.json") }, signal);
       versions = done.versions;
       for (const h of done.hosts) hosts.add(h);
       for (const f of done.minified) minified.add(f);

@@ -39,17 +39,37 @@ export function* walk(dir, skip = /^(node_modules|\.git)$/) {
   }
 }
 
-/** Runs jobs a few at a time and keeps their order. */
+/** Runs jobs a few at a time and keeps their order. When one fails, the others are stopped and waited for. */
 export async function pool(items, limit, fn) {
-  const out = new Array(items.length);
-  let next = 0;
+  const out = new Array(items.length), stop = new AbortController();
+  let next = 0, failed;
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
+    while (next < items.length && !failed) {
       const i = next++;
-      out[i] = await fn(items[i], i);
+      try {
+        out[i] = await fn(items[i], i, stop.signal);
+      } catch (e) {
+        failed ??= { e };
+        stop.abort();
+      }
     }
   }));
+  if (failed) throw failed.e;
   return out;
+}
+
+const leftovers = new Set();
+process.on("exit", () => leftovers.forEach((clean) => clean()));
+/** Cleans up when what comes back is called, or when unhusk ends before that. */
+export function finallyDo(clean) {
+  const once = () => {
+    if (!leftovers.delete(once)) return;
+    try {
+      clean();
+    } catch {}
+  };
+  leftovers.add(once);
+  return once;
 }
 
 export const table = (rows) => {

@@ -41,10 +41,10 @@ export async function check(plan) {
   // Until this check ends there is no result: a failed run must not leave an older green one.
   for (const f of ["looks", "check.json", "report.html"]) fs.rmSync(path.join(plan.results, f), { recursive: true, force: true });
   const jobs = rec.flows.flatMap((flow) => flow.looks.map((seen, i) => ({ flow, seen, i })));
-  const looks = await pool(jobs, 4, async ({ flow, seen, i }) => {
+  const looks = await pool(jobs, 4, async ({ flow, seen, i }, _n, signal) => {
     const dir = path.join(plan.results, "looks", flow.slug);
     fs.mkdirSync(dir, { recursive: true });
-    const port = await look(plan, flow, i, dir);
+    const port = await look(plan, flow, i, dir, signal);
     const a = decode(fs.readFileSync(path.join(flow.dir, `${i}.png`))), b = decode(fs.readFileSync(port.png));
     const { map, ...px } = comparePixels(a, b, plan.window.scale, port.carets);
     if (map) fs.writeFileSync(path.join(dir, `${i}.diff.png`), encode(map));

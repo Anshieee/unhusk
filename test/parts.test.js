@@ -9,6 +9,7 @@ import { LIMITS, loadPlan, parseStep, slug } from "../src/plan.js";
 import { decode, encode } from "../src/png.js";
 import { script, visible } from "../src/port.js";
 import { scan } from "../src/scan.js";
+import { pool } from "../src/util.js";
 
 const canvas = (w, h, rgb = [255, 255, 255]) => {
   const data = Buffer.alloc(w * h * 4, 255);
@@ -174,6 +175,18 @@ test("only what is on screen counts as text", () => {
   const row = (text, y, path = `#0/list/${text}`) => ({ path, text, rect: [0, y, 50, 20] });
   const cut = visible({ viewport: [100, 100], elements: [{ path: "#0/list", clips: true, rect: [0, 0, 50, 30] }, row("a", 0), row("b", 20), row("c", 40), row("d", 40, "#0/listed")] });
   assert.deepEqual(cut.map((x) => x.text), ["a", "b", "d"]);
+});
+
+test("one failed job stops the others, which are waited for", { timeout: 5000 }, async () => {
+  const log = [];
+  await assert.rejects(pool([1, 2, 3], 2, async (n, _i, signal) => {
+    log.push(`${n} starts`);
+    if (n === 1) throw new Error("the first");
+    await new Promise((r) => signal.addEventListener("abort", () => setTimeout(r, 20)));
+    log.push(`${n} is over`);
+    throw new Error("the second");
+  }), /the first/);
+  assert.deepEqual(log, ["1 starts", "2 starts", "2 is over"]);
 });
 
 test("scan finds what an app uses", () => {
