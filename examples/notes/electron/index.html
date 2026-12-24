@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Notes</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 15px/20px Helvetica, sans-serif; color: #1c1917; background: #fafaf9; padding: 20px; cursor: default; }
+  header { display: flex; justify-content: space-between; align-items: center; height: 32px; }
+  h1 { font-size: 22px; line-height: 32px; }
+  button { font: inherit; border: 0; border-radius: 8px; height: 40px; padding: 0 16px; background: #1c1917; color: #fff; outline: none; }
+  #help { width: 32px; height: 32px; padding: 0; background: #e7e5e4; color: #1c1917; }
+  form { display: flex; gap: 8px; margin: 16px 0; }
+  input { font: inherit; flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid #d6d3d1; border-radius: 8px; background: #fff; outline: none; }
+  ul { list-style: none; padding: 0; }
+  li { height: 44px; line-height: 44px; padding: 0 12px; margin-bottom: 8px; border-radius: 8px; background: #fff; border: 1px solid #e7e5e4; line-height: 42px; }
+  li.done { color: #a8a29e; background: #f5f5f4; }
+  p { color: #57534e; }
+</style>
+<header><h1>Notes</h1><button id="help" title="Help">?</button></header>
+<form><input id="new" placeholder="What is next?"><button id="add">Add</button></form>
+<ul></ul>
+<p id="left"></p>
+<script>
+  let list = [];
+  const $ = (s) => document.querySelector(s);
+  const draw = () => {
+    $("ul").replaceChildren(...list.map((n, i) => {
+      const li = document.createElement("li");
+      li.textContent = n.text;
+      li.className = n.done ? "done" : "";
+      li.onclick = () => ((n.done = !n.done), save());
+      return li;
+    }));
+    const left = list.filter((n) => !n.done).length;
+    $("#left").textContent = list.length ? `${left} of ${list.length} left` : "Nothing yet";
+  };
+  const save = () => (draw(), notes.write(list));
+  $("form").onsubmit = (e) => {
+    e.preventDefault();
+    const text = $("#new").value.trim();
+    if (!text) return;
+    list.push({ text, done: false });
+    $("#new").value = "";
+    save();
+  };
+  $("#help").onclick = () => notes.help();
+  notes.read().then((n) => ((list = n), draw()));
+</script>

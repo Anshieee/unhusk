@@ -1,0 +1,38 @@
+{
+  "app": "electron",
+  "window": {
+    "width": 360,
+    "height": 420,
+    "scale": 2
+  },
+  "port": {
+    "check": "port/target/debug/notes"
+  },
+  "targets": {
+    "new": "#new",
+    "add": "#add",
+    "help": "#help",
+    "first": {
+      "electron": "li:nth-child(1)",
+      "port": "note-1"
+    },
+    "second": {
+      "electron": "li:nth-child(2)",
+      "port": "note-2"
+    }
+  },
+  "flows": {
+    "write two notes": [
+      "click new",
+      "type Buy milk",
+      "press Enter",
+      "type Call the bank",
+      "click add",
+      "click first",
+      "click second"
+    ],
+    "help": [
+      "click help"
+    ]
+  }
+}
