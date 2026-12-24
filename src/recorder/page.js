@@ -33,8 +33,8 @@ const FOCUSED = "(function look(root) { const e = root.activeElement; return (e?
 
 /** What opens a window of the system, which nobody can look into, and the keys that open it. */
 const PANELS = [
-  { is: "select:not([multiple], [size])", keys: ["Space", ...(process.platform === "darwin" ? ["ArrowUp", "ArrowDown"] : ["Enter"])], instead: 'Go to it with "press Tab" and type the first letters of the option' },
-  { is: "input:is([type=date], [type=time], [type=month], [type=week], [type=datetime-local])", sign: true, keys: ["Space", "Enter"], instead: 'Go to it with "press Tab" and type the date' },
+  { is: "select:not([multiple]):is(:not([size]), [size='0'], [size='1'])", keys: ["Space", ...(process.platform === "darwin" ? ["ArrowUp", "ArrowDown"] : ["Enter"])], instead: 'Go to it with "press Tab" and type the first letters of the option' },
+  { is: "input:is([type=date], [type=time], [type=month], [type=week], [type=datetime-local])", sign: true, keys: ["Space", "Enter"], instead: 'Go to it with "press Tab" and type the date, without spaces' },
   { is: "input[type=color]", keys: ["Space", "Enter"], instead: "Leave this step out" },
 ];
 
@@ -317,13 +317,14 @@ export class Page {
 
   /** One key, down and up, as a keyboard sends it, so that handlers for keys run and not only for input. */
   async key(name) {
+    if (name === " ") name = "Space";
     await this.refusePanel(FOCUSED, `"press ${name}"`, 'function () { return this.matches(":focus"); }', name);
     const text = { Enter: "\r", Space: " " }[name] ?? (KEYS[name] ? undefined : name);
     const upper = name.toUpperCase();
     const e = {
       key: name === "Space" ? " " : name,
-      code: KEYS[name] ? name : /^[A-Z]$/.test(upper) ? `Key${upper}` : /^\d$/.test(name) ? `Digit${name}` : name === " " ? "Space" : "",
-      windowsVirtualKeyCode: KEYS[name] ?? (/^[A-Z0-9 ]$/.test(upper) ? upper.charCodeAt(0) : 0),
+      code: KEYS[name] ? name : /^[A-Z]$/.test(upper) ? `Key${upper}` : /^\d$/.test(name) ? `Digit${name}` : "",
+      windowsVirtualKeyCode: KEYS[name] ?? (/^[A-Z0-9]$/.test(upper) ? upper.charCodeAt(0) : 0),
     };
     await this.cdp("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", text, ...e });
     await this.cdp("Input.dispatchKeyEvent", { type: "keyUp", ...e });

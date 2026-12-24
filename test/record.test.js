@@ -289,7 +289,7 @@ test("a recording that fails leaves the old one alone", async () => {
 
 test("a step that would open a panel of the system is refused", async () => {
   const plan = loadPlan(path.join(root, "clock/unhusk.json"));
-  await Promise.all(Object.entries({ "press Tab, press Space": /"press Space" opens a panel.*first letters/, "click day, press Space": /"press Space" opens a panel.*type the date/, "click wide": /"wide" opens a panel.*type the date/, "click colour": /"colour" opens a panel/ }).map(async ([flow, says], i) => {
+  await Promise.all(Object.entries({ "press Tab, press Space": /"press Space" opens a panel.*first letters/, "click day, press Space": /"press Space" opens a panel.*type the date/, "click day, type 5 6": /"press Space" opens a panel.*without spaces/, "click wide": /"wide" opens a panel.*type the date/, "click colour": /"colour" opens a panel/ }).map(async ([flow, says], i) => {
     const shots = fs.mkdtempSync(path.join(root, "panel-"));
     const steps = flow.split(", ").map(parseStep).map((s) => ({ ...s, selector: s.target && `#${s.target}` }));
     await assert.rejects(runApp(plan, { steps, shots, out: path.join(shots, "seen.json") }), says);
