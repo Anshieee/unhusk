@@ -72,12 +72,13 @@ const LITTER = /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/;
 const sources = (plan) => {
   const h = [];
   const ours = [plan.recording, `${plan.recording}.new`, plan.results, plan.accepted, `${plan.accepted}.json`, plan.file, crate(plan)].filter(Boolean);
-  const mine = (f) => ours.some((o) => f === o || f.startsWith(o + path.sep));
-  for (const f of walk(plan.app, /^(node_modules|\.git|target)$/)) if (!mine(f) && path.basename(f) !== ".DS_Store") h.push(path.relative(plan.app, f).split(path.sep).join("/") + " " + sha256(fs.readFileSync(f)));
+  const rust = fs.existsSync(path.join(plan.app, "Cargo.toml")); // The port shares the app's own folder.
+  const mine = (f) => ours.some((o) => f === o || f.startsWith(o + path.sep)) || (rust && /(\.rs|[\\/]Cargo\.(toml|lock))$/.test(f));
+  for (const f of walk(plan.app, /^(node_modules|\.git|target)$/)) if (!mine(f) && !LITTER.test(path.basename(f))) h.push(path.relative(plan.app, f).split(path.sep).join("/") + " " + sha256(fs.readFileSync(f)));
   return sha256(h.join("\n"));
 };
 
-const hashes = (dir) => Object.fromEntries([...walk(dir, /^$/)].filter((f) => path.basename(f) !== "lock.json").map((f) => [path.relative(dir, f).split(path.sep).join("/"), sha256(fs.readFileSync(f))]));
+const hashes = (dir) => Object.fromEntries([...walk(dir, /^$/)].filter((f) => path.basename(f) !== "lock.json" && !LITTER.test(path.basename(f))).map((f) => [path.relative(dir, f).split(path.sep).join("/"), sha256(fs.readFileSync(f))]));
 
 /** Records next to the old recording and takes its place only when every flow worked. */
 export async function record(plan, log) {

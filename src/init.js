@@ -13,7 +13,8 @@ export async function init(dir, app, force, log) {
   if (!fs.existsSync(path.join(app, "package.json"))) throw new Problem(`${app} has no package.json`);
   findElectron({ app, dir });
   const rel = path.relative(dir, app).split(path.sep).join("/") || ".";
-  const plan = { app: rel, window: { width: 800, height: 600, scale: 2 }, port: { check: "target/debug/my-port", release: "target/release/my-port" }, targets: {}, flows: { open: [] } };
+  const port = rel === "." ? "port/target" : "target";
+  const plan = { app: rel, window: { width: 800, height: 600, scale: 2 }, port: { check: `${port}/debug/my-port`, release: `${port}/release/my-port` }, targets: {}, flows: { open: [] } };
   writeJson(file, plan);
   let seen;
   try {

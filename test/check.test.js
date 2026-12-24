@@ -119,6 +119,9 @@ test("the plan may live inside the app's own folder", async () => {
   p.edit((x) => (x.app = "."));
   assert.equal((await run(p)).verdict, "same");
   assert.equal((await run(p)).verdict, "same");
+  // Nor does a port that shares the folder change the app.
+  for (const f of ["Cargo.toml", "Cargo.lock", "src/main.rs", ".DS_Store", "recording/Thumbs.db"]) fs.mkdirSync(path.dirname(path.join(p.dir, f)), { recursive: true }), fs.writeFileSync(path.join(p.dir, f), "");
+  assert.equal((await run(p)).verdict, "same");
   fs.mkdirSync(path.join(p.dir, "out"));
   fs.writeFileSync(path.join(p.dir, "out/bundle.js"), "");
   await assert.rejects(run(p), /Electron app changed/);
