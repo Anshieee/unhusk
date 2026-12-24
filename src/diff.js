@@ -31,10 +31,13 @@ export function comparePixels(a, b, scale, ignore = []) {
   const { width: W, height: H } = a, A = flat(a), B = flat(b), r = Math.max(1, Math.round(scale / 2));
   const bad = new Uint8Array(W * H);
   const lo = new Int16Array(6), hi = new Int16Array(6);
+  // The lightest and darkest of each channel in each picture. A strong edge is one where these are far apart.
+  const min = new Int16Array(6), max = new Int16Array(6);
   const outside = (P, Q, x, y) => {
     lo.fill(999);
     hi.fill(-999);
-    let min = 255, max = 0;
+    min.fill(255);
+    max.fill(0);
     for (let j = Math.max(0, y - r); j <= Math.min(H - 1, y + r); j++)
       for (let i = Math.max(0, x - r); i <= Math.min(W - 1, x + r); i++) {
         const q = (j * W + i) * 3;
@@ -44,11 +47,16 @@ export function comparePixels(a, b, scale, ignore = []) {
           if (v > hi[k]) hi[k] = v;
         }
         for (let c = 0; c < 3; c++) {
-          min = Math.min(min, P[q + c], Q[q + c]);
-          max = Math.max(max, P[q + c], Q[q + c]);
+          const s = P[q + c], t = Q[q + c];
+          if (s < min[c]) min[c] = s;
+          if (s > max[c]) max[c] = s;
+          if (t < min[c + 3]) min[c + 3] = t;
+          if (t > max[c + 3]) max[c + 3] = t;
         }
       }
-    const room = Math.min(MOST, LEAST + (max - min) / 4), p = (y * W + x) * 3;
+    let edge = 0;
+    for (let c = 0; c < 6; c++) edge = Math.max(edge, max[c] - min[c]);
+    const room = Math.min(MOST, LEAST + edge / 4), p = (y * W + x) * 3;
     for (let k = 0; k < 6; k++) {
       const v = AXES[k][0] * P[p] + AXES[k][1] * P[p + 1] + AXES[k][2] * P[p + 2];
       if (v < lo[k] - room || v > hi[k] + room) return true;

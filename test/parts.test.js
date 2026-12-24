@@ -10,7 +10,11 @@ import { decode, encode } from "../src/png.js";
 import { script, visible } from "../src/port.js";
 import { scan } from "../src/scan.js";
 
-const canvas = (w, h, rgb = [255, 255, 255]) => ({ width: w, height: h, data: Buffer.from(Array.from({ length: w * h }, () => [...rgb, 255]).flat()) });
+const canvas = (w, h, rgb = [255, 255, 255]) => {
+  const data = Buffer.alloc(w * h * 4, 255);
+  for (let i = 0; i < data.length; i += 4) data.set(rgb, i);
+  return { width: w, height: h, data };
+};
 const rect = (img, x, y, w, h, rgb) => {
   for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) img.data.set(rgb, (j * img.width + i) * 4);
   return img;
@@ -81,6 +85,15 @@ test("thin and faint things count", () => {
   assert.ok(line.block < 15 + 5 && line.line === 100, JSON.stringify(line.line));
   // A disabled look, 24 steps lighter.
   assert.ok(comparePixels(rect(canvas(200, 200), 40, 40, 60, 40, [100, 100, 100]), rect(canvas(200, 200), 40, 40, 60, 40, [124, 124, 124]), 2).block > 90);
+});
+
+test("a flat colour may be 8 steps off, whatever the colour", () => {
+  for (const rgb of [[128, 128, 128], [37, 99, 235], [220, 38, 38], [22, 163, 74], [34, 34, 60]])
+    for (const c of [0, 1, 2]) {
+      const off = (n) => rgb.map((v, i) => (i === c ? v + (v > 200 ? -n : n) : v));
+      assert.equal(comparePixels(canvas(40, 40, rgb), canvas(40, 40, off(8)), 2).pixels, 0, `${rgb} ${c}`);
+      assert.ok(comparePixels(canvas(40, 40, rgb), canvas(40, 40, off(9)), 2).pixels > 50, `${rgb} ${c}`);
+    }
 });
 
 test("size counts every file once and leaves out what is skipped", () => {
