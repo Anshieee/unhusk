@@ -122,21 +122,37 @@ const sources = (plan) => {
 
 const hashes = (dir) => Object.fromEntries([...walk(dir, /^$/)].filter((f) => path.basename(f) !== "lock.json" && !LITTER.test(path.basename(f))).map((f) => [path.relative(dir, f).split(path.sep).join("/"), sha256(fs.readFileSync(f))]));
 
+/** Refuses to replace a folder that holds something else than what unhusk marks with this file. */
+function ours(folder, mark) {
+  if (fs.existsSync(folder) && fs.readdirSync(folder).some((f) => !LITTER.test(f)) && !fs.existsSync(path.join(folder, mark)))
+    throw new Problem(`${folder} holds files that are not a recording, and recording would remove them. Move them away first`);
+}
+const running = (pid) => {
+  try {
+    return pid > 0 && process.kill(pid, 0);
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+};
+
 /** Records next to the old recording and takes its place only when every flow worked. */
 export async function record(plan, log) {
   findElectron(plan);
-  if (fs.existsSync(plan.recording) && fs.readdirSync(plan.recording).some((f) => !LITTER.test(f)) && !fs.existsSync(path.join(plan.recording, "lock.json")))
-    throw new Problem(`${plan.recording} holds files that are not a recording, and recording would remove them. Move them away first`);
-  const fresh = `${plan.recording}.new`;
-  fs.rmSync(fresh, { recursive: true, force: true });
+  const fresh = `${plan.recording}.new`, owner = path.join(fresh, "pid");
+  ours(plan.recording, "lock.json");
+  ours(fresh, "pid");
+  if (fs.existsSync(owner) && running(Number(fs.readFileSync(owner, "utf8")))) throw new Problem("this app is being recorded already. Wait until that is done");
+  const drop = finallyDo(() => fs.rmSync(fresh, { recursive: true, force: true }));
   try {
-    await recordInto(fresh, plan, log);
-  } catch (e) {
     fs.rmSync(fresh, { recursive: true, force: true });
-    throw e;
+    fs.mkdirSync(fresh, { recursive: true });
+    fs.writeFileSync(owner, String(process.pid));
+    await recordInto(fresh, plan, log);
+    fs.rmSync(plan.recording, { recursive: true, force: true });
+    fs.renameSync(fresh, plan.recording);
+  } finally {
+    drop();
   }
-  fs.rmSync(plan.recording, { recursive: true, force: true });
-  fs.renameSync(fresh, plan.recording);
 }
 
 async function recordInto(folder, plan, log) {
@@ -164,6 +180,7 @@ async function recordInto(folder, plan, log) {
     writeJson(path.join(dir, "seen.json"), readJson(path.join(dir, "seen.json")));
     log(`${bold(flow.name)} ${dim(`${steps.length + 1} looks`)}`);
   });
+  fs.rmSync(path.join(folder, "pid"));
   writeJson(path.join(folder, "lock.json"), { version: 1, plan: sha256(planKey(plan)), app: sources(plan), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached: Object.keys(ran).filter((k) => !ran[k]).sort(), minified: [...minified].sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
   const idle = Object.keys(ran).filter((k) => !ran[k]).sort();
   if (idle.length) log(`${dim("No flow ran these functions of the app:")}\n${idle.slice(0, 12).map((k) => `  ${k}`).join("\n")}${idle.length > 12 ? `\n  and ${idle.length - 12} more` : ""}`);

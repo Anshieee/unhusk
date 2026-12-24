@@ -160,7 +160,7 @@ test("an app that hangs is stopped, with what it started", { skip: process.platf
 test("whoever stops unhusk stops the app too, and nothing is left behind", { skip: process.platform === "win32" }, async () => {
   assert.equal(await stopped, 130);
   assert.ok(await gone("interrupted"));
-  assert.ok(!fs.existsSync(path.join(root, "interrupted/recording")));
+  assert.deepEqual(fs.readdirSync(path.join(root, "interrupted")).sort(), ["app", "unhusk.json"]);
 });
 
 test("errors of the app itself are kept", () => {

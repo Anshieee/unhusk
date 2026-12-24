@@ -39,6 +39,21 @@ test("record leaves files alone that it did not write", () => {
   assert.equal(code, 2);
   assert.match(said, /holds files that are not a recording/);
   assert.equal(fs.readFileSync(path.join(dir, "recording/song.txt"), "utf8"), "la");
+  fs.renameSync(path.join(dir, "recording"), path.join(dir, "recording.new"));
+  assert.match(unhusk("record", "-C", dir).said, /recording\.new holds files that are not a recording/);
+  assert.equal(fs.readFileSync(path.join(dir, "recording.new/song.txt"), "utf8"), "la");
+});
+
+test("an app is recorded once at a time, and what an interrupted recording left is replaced", () => {
+  const dir = folder("twice", { "app/package.json": {}, "unhusk.json": plan, "recording.new/pid": String(process.pid) });
+  const { code, said } = unhusk("record", "-C", dir);
+  assert.equal(code, 2);
+  assert.match(said, /is being recorded already/);
+  assert.ok(fs.existsSync(path.join(dir, "recording.new/pid")));
+  // No process has such a number.
+  fs.writeFileSync(path.join(dir, "recording.new/pid"), "999999999");
+  assert.match(unhusk("record", "-C", dir).said, /flow "a": the app stopped/);
+  assert.ok(!fs.existsSync(path.join(dir, "recording.new")));
 });
 
 test("an Electron that is too old is refused by its number", () => {
