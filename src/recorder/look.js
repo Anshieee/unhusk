@@ -95,7 +95,7 @@
           image: c.backgroundImage === "none" ? undefined : c.backgroundImage.slice(0, 200),
           font: `${c.fontWeight} ${c.fontSize}/${c.lineHeight} ${c.fontFamily}`, border: edges.some((x) => x[0]) ? edges : undefined,
           radius: c.borderRadius === "0px" ? undefined : c.borderRadius, shadow: c.boxShadow === "none" ? undefined : c.boxShadow,
-          opacity: c.opacity === "1" ? undefined : c.opacity, icon: icon || undefined,
+          opacity: c.opacity === "1" ? undefined : c.opacity, icon: icon || undefined, placeholder: (!e.value && e.placeholder) || undefined,
         });
     }
     // The window itself scrolls what overflows the page, so the page's own box cuts nothing.

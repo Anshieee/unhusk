@@ -107,6 +107,8 @@ test("words the browser adds are read", () => {
   for (const x of ["Izmir", "Submit", "03/05/2024", "02:30 PM", "March 2024", "03/05/2024, 02:30 PM"]) assert.ok(t.includes(x), `${x} is not in ${t.join("|")}`);
   assert.ok(t.join(" ").includes("New row of two"), t.join("|"));
   for (const x of ["Ankara", "spoken"]) assert.ok(!t.join(" ").includes(x), x);
+  // Those of an empty field are only written down: Rune does not tell what its fields say.
+  assert.ok(!t.includes("Your name") && seen("keys")[0].elements.some((e) => e.placeholder === "Your name"));
 });
 
 test("text scrolled or cut out of sight is not read", () => {
