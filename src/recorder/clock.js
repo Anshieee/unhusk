@@ -281,10 +281,21 @@
       await pause?.();
     }
   };
+  /**
+   * Whether the browser draws this page. A busy computer can take seconds for one frame, and a page
+   * that is out of sight inside another may never get any. So the first is waited for much longer.
+   */
+  let drawn = globalThis.top === globalThis;
+  real.frame(() => (drawn = true));
+  const frame = async () => {
+    let came = false;
+    const next = new Promise((r) => real.frame(() => r((came = drawn = true))));
+    await Promise.race([next, nap(drawn ? 5000 : 1000)]);
+    drawn = came;
+  };
   const paint = async () => {
-    // What waits for the end of an animation hears of it with a real frame. A busy computer takes its
-    // time for one, and a frame that is not on the page never gets any.
-    if (animate()) await Promise.race([new Promise((r) => real.frame(r)), nap(1000)]);
+    // What waits for the end of an animation hears of it with a real frame.
+    if (animate()) await frame();
     tell("frame");
     await draw(hop);
     await hop();
@@ -344,6 +355,8 @@
     /** The same, draws a few frames, and holds still what moves. */
     settle: lead(async (rounds) => {
       for (let i = 0; i < rounds; i++) {
+        // So does what watches how large something is, or whether it is in sight.
+        if (drawn) await frame();
         await until(now);
         await paint();
         await nap(0);
