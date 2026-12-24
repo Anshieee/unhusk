@@ -34,7 +34,7 @@ test("init writes nothing when Electron is not installed", () => {
 });
 
 test("record leaves files alone that it did not write", () => {
-  const dir = folder("songs", { "app/package.json": {}, "unhusk.json": plan, "recording/song.txt": "la" });
+  const dir = folder("songs", { "app/package.json": {}, "app/index.js": "", "unhusk.json": plan, "recording/song.txt": "la" });
   const { code, said } = unhusk("record", "-C", dir);
   assert.equal(code, 2);
   assert.match(said, /holds files that are not a recording/);
@@ -44,8 +44,16 @@ test("record leaves files alone that it did not write", () => {
   assert.equal(fs.readFileSync(path.join(dir, "recording.new/song.txt"), "utf8"), "la");
 });
 
+test("what is missing is named before anything starts", () => {
+  const app = { "app/package.json": { main: "dist/main.js" } };
+  const said = (name, more) => unhusk("record", "-C", folder(name, { ...app, "unhusk.json": { ...plan, ...more } })).said;
+  assert.match(said("typo", { app: "aap" }), /there is no app at .*aap: it has no package\.json/);
+  assert.match(said("not-built", {}), /app.dist.main\.js is not there\. If the app has a build step, run that first/);
+  assert.match(said("no-page", { page: "dist/index.html" }), /there is no .*dist.index\.html, which is "page"/);
+});
+
 test("an app is recorded once at a time, and what an interrupted recording left is replaced", () => {
-  const dir = folder("twice", { "app/package.json": {}, "unhusk.json": plan, "recording.new/pid": String(process.pid) });
+  const dir = folder("twice", { "app/package.json": {}, "app/index.js": "", "unhusk.json": plan, "recording.new/pid": String(process.pid) });
   const { code, said } = unhusk("record", "-C", dir);
   assert.equal(code, 2);
   assert.match(said, /is being recorded already/);
@@ -57,12 +65,12 @@ test("an app is recorded once at a time, and what an interrupted recording left 
 });
 
 test("an Electron that is too old is refused by its number", () => {
-  const dir = folder("old", { "app/package.json": {}, "unhusk.json": { ...plan, electron: "dist/electron" }, "dist/electron": "", "dist/version": "28.3.3" });
+  const dir = folder("old", { "app/package.json": {}, "app/index.js": "", "unhusk.json": { ...plan, electron: "dist/electron" }, "dist/electron": "", "dist/version": "28.3.3" });
   assert.match(unhusk("record", "-C", dir).said, /needs Electron 30 or newer, and this is 28/);
 });
 
 test("measure starts nothing when one of the two is not a program", { skip: process.platform === "win32" }, () => {
-  const dir = folder("text", { "app/package.json": {}, "unhusk.json": { ...plan, port: { release: "port.txt" } }, "port.txt": "not a program" });
+  const dir = folder("text", { "app/package.json": {}, "app/index.js": "", "unhusk.json": { ...plan, port: { release: "port.txt" } }, "port.txt": "not a program" });
   const { code, said } = unhusk("measure", "-C", dir);
   assert.equal(code, 2);
   assert.match(said, /port\.txt is not a program that can be started/);
@@ -74,7 +82,7 @@ test("a mistake is told without a stack, and one of unhusk itself with it", () =
   assert.equal(broken.code, 2);
   assert.match(broken.said, /package\.json is not valid JSON/);
   assert.doesNotMatch(broken.said, /\n\s+at /);
-  const dir = folder("odd", { "app/package.json": {}, "unhusk.json": { ...plan, port: { check: "port" } }, "recording/lock.json": "null" });
+  const dir = folder("odd", { "app/package.json": {}, "app/index.js": "", "unhusk.json": { ...plan, port: { check: "port" } }, "recording/lock.json": "null" });
   const own = unhusk("check", "-C", dir);
   assert.equal(own.code, 2);
   assert.match(own.said, /a mistake in unhusk itself[^]*\n\s+at /);

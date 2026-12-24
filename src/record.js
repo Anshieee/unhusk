@@ -153,8 +153,25 @@ const running = (pid) => {
   }
 };
 
+/** Says what is missing. Electron would only say that it did not find a module. */
+export function ready({ app, page }) {
+  if (page) {
+    if (!fs.existsSync(page)) throw new Problem(`there is no ${page}, which is "page" in unhusk.json`);
+    return;
+  }
+  const file = path.join(app, "package.json");
+  if (!fs.existsSync(file)) throw new Problem(`there is no app at ${app}: it has no package.json`);
+  const main = path.join(app, readJson(file).main ?? "index.js");
+  try {
+    createRequire(file).resolve(main);
+  } catch {
+    throw new Problem(`${main} is not there. If the app has a build step, run that first`);
+  }
+}
+
 /** Records next to the old recording and takes its place only when every flow worked. */
 export async function record(plan, log) {
+  ready(plan);
   findElectron(plan);
   const fresh = `${plan.recording}.new`, owner = path.join(fresh, "pid");
   ours(plan.recording, "lock.json");
