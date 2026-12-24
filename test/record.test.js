@@ -231,6 +231,8 @@ test("a permission that the app asks for is noted and refused", () => {
 test("the functions of a page with an address of its own are listed", () => {
   const { unreached, elsewhere } = JSON.parse(fs.readFileSync(path.join(root, "clock/recording/lock.json"), "utf8"));
   assert.ok(unreached.includes("home.js:5 neverCalled"), unreached.join("\n"));
+  // What ran on a page counts, also when it opened another one and took that along.
+  assert.deepEqual(unreached.filter((f) => f.startsWith("index.js:")), []);
   assert.deepEqual(elsewhere, []);
 });
 

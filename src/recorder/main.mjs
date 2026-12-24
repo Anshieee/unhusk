@@ -16,6 +16,8 @@ const electron = require("electron");
 const { app } = electron;
 const job = JSON.parse(fs.readFileSync(process.env.UNHUSK_JOB, "utf8"));
 delete process.env.UNHUSK_JOB;
+// The main process names a file by its real path, a page by the path it was opened with.
+job.roots = [fs.realpathSync(job.app), job.app].map((p) => p.split(path.sep).join("/") + "/");
 const exit = app.exit.bind(app);
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 let doing = "the start";
@@ -99,6 +101,7 @@ async function run() {
     try {
       await page.act(step);
       out.push(await page.observe(path.join(job.shots, `${i + 1}.png`)));
+      for (const r of seen.reach) r.take();
     } catch (e) {
       throw new Error(`${doing}: ${e.message}`);
     }
@@ -107,14 +110,12 @@ async function run() {
   const folders = [[job.app, "app"], [path.dirname(job.profile), "temporary"]].flatMap(([dir, name]) => [dir, fs.realpathSync(dir)].flatMap((d) => [[pathToFileURL(d).href, name], [d, name]]));
   const short = (_key, v) => (typeof v === "string" ? folders.reduce((s, [dir, name]) => s.replaceAll(dir, name), v) : v);
   fs.writeFileSync(job.out, JSON.stringify(out, short));
-  // The main process names a file by its real path, a page by the path it was opened with.
-  const roots = [fs.realpathSync(job.app), job.app].map((p) => p.split(path.sep).join("/") + "/");
   const reach = {}, minified = new Set(), elsewhere = new Set();
-  for (const take of seen.reach) {
-    const got = await take(roots).catch(() => ({ ran: {}, minified: [], elsewhere: [] }));
-    for (const [k, v] of Object.entries(got.ran)) reach[k] = reach[k] || v;
-    for (const f of got.minified) minified.add(f);
-    for (const o of got.elsewhere) elsewhere.add(o);
+  for (const r of seen.reach) {
+    await r.take();
+    for (const [k, v] of Object.entries(r.ran)) reach[k] = reach[k] || v;
+    for (const f of r.minified) minified.add(f);
+    for (const o of r.elsewhere) elsewhere.add(o);
   }
   quit(0, { done: true, reach, minified: [...minified], elsewhere: [...elsewhere], hosts: [...seen.hosts].filter(Boolean).sort(), versions: { electron: process.versions.electron, chrome: process.versions.chrome } });
 }
@@ -138,7 +139,7 @@ if (job.page) {
   syncBuiltinESMExports();
   const session = new Session();
   session.connect();
-  seen.reach.push(await startReach((m, p) => session.post(m, p), (m, f) => session.on(m, (e) => f(e.params))));
+  seen.reach.push(await startReach((m, p) => session.post(m, p), (m, f) => session.on(m, (e) => f(e.params)), job.roots));
   try {
     require(main);
   } catch (e) {

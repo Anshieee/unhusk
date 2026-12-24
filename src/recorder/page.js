@@ -170,7 +170,9 @@ export class Page {
     // Animations stand still like everything else, and the page's clock moves them.
     await this.cdp("Animation.enable");
     await this.cdp("Animation.setPlaybackRate", { playbackRate: 0 });
-    seen.reach.push(await startReach((m, p) => this.cdp(m, p), (m, f) => (heard[m] = f)));
+    const reach = await startReach((m, p) => this.cdp(m, p), (m, f) => (heard[m] = f), job.roots);
+    seen.reach.push(reach);
+    wc.on("did-start-navigation", (d) => d.isMainFrame && !d.isSameDocument && reach.take());
     await this.cdp("Network.enable");
     await this.cdp("Page.setInterceptFileChooserDialog", { enabled: true });
     await this.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(${CLOCK})(${Date.parse(job.clock)});\n(${INSIDE})();` });

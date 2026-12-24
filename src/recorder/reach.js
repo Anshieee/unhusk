@@ -5,51 +5,79 @@ import path from "node:path";
 import { walk } from "../util.js";
 
 const OTHERS = /(^|\/)node_modules\//;
+/** An address that the app serves its pages from, such as app://, or one on the network. */
+const SERVED = /^(?!file|node|devtools|chrome)[\w+.-]+:\/\//;
 let files;
-/** The app's file with this code in it, for a page that the app serves from an address of its own, such as app://. */
+/** The app's file with this code in it, for a page that the app serves from an address of its own. */
 function served(url, code, root) {
   files ??= [...walk(root)].map((f) => f.split(path.sep).join("/"));
   const name = path.posix.basename(decodeURIComponent(new URL(url).pathname)) || "index.html";
   return files.find((f) => path.posix.basename(f) === name && fs.readFileSync(f, "utf8").includes(code));
 }
+const local = (url) => {
+  const file = url.replace(/^file:\/\//, "").replace(/^\/([A-Za-z]:)/, "$1").split("\\").join("/");
+  try {
+    return decodeURIComponent(file);
+  } catch {
+    return file; // Not an address but a path, and those may have a % in them.
+  }
+};
+/** Says how many lines end before a place in this text. A large app asks that thousands of times. */
+function lines(text) {
+  const ends = [];
+  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) ends.push(i);
+  return (at) => {
+    let from = 0, to = ends.length;
+    while (from < to) {
+      const middle = (from + to) >> 1;
+      if (ends[middle] < at) from = middle + 1;
+      else to = middle;
+    }
+    return from;
+  };
+}
 
-/** `send(method, params)` talks to the session; `on(method, listener)` hears it. */
-export async function startReach(send, on) {
-  const scripts = new Map();
-  on("Debugger.scriptParsed", (p) => scripts.set(p.scriptId, p));
+/**
+ * `send(method, params)` talks to the session and `on(method, listener)` hears it. `roots` are the
+ * names of the app's folder. `take()` adds what ran since the last time to `ran`, which holds every
+ * function in the app's files as { "file:line name": ran }. A page that is left takes along what ran
+ * on it, so it is asked at every look and when another page is opened.
+ */
+export async function startReach(send, on, roots) {
+  const scripts = new Map(), ran = {}, minified = new Set(), elsewhere = new Set();
+  /** How to name the functions of a script, or nothing when it is not one of the app's own that people can read. */
+  const naming = async ({ scriptId, url, startLine }) => {
+    const { scriptSource: src } = await send("Debugger.getScriptSource", { scriptId });
+    const file = SERVED.test(url) ? served(url, src, roots[0]) : local(url);
+    if (!file) return void elsewhere.add(new URL(url).origin === "null" ? url.split("/", 3).join("/") : new URL(url).origin);
+    const name = file.slice(roots.find((r) => file.startsWith(r)).length);
+    if (OTHERS.test(name)) return;
+    if (/\.min\.[cm]?js$/.test(file) || src.split("\n", 5).some((l) => l.length > 1000)) return void minified.add(name);
+    const before = lines(src);
+    return (f, at) => `${name}:${startLine + before(at) + 1} ${f.functionName || src.slice(at, at + 60).split("\n")[0].trim()}`;
+  };
+  on("Debugger.scriptParsed", (p) => {
+    if (p.scriptLanguage === "WebAssembly" || (!SERVED.test(p.url) && !roots.some((r) => local(p.url).startsWith(r)))) return;
+    // It is read as soon as it is there: nobody can once its page was left.
+    scripts.set(p.scriptId, Promise.resolve(p).then(naming).catch(() => {}));
+  });
   await send("Debugger.enable");
   await send("Profiler.enable");
   await send("Profiler.startPreciseCoverage", { callCount: true, detailed: false });
 
-  /** Every function in the app's files as { "file:line name": ran }, and the scripts that nobody can read. */
-  return async (roots) => {
+  const add = async () => {
     const { result } = await send("Profiler.takePreciseCoverage");
-    const ran = {}, minified = [], elsewhere = [];
     for (const s of result) {
-      const foreign = /^(?!file|node|devtools|chrome)[\w+.-]+:\/\//.test(s.url);
-      let file = decodeURIComponent(s.url.replace(/^file:\/\//, "").replace(/^\/([A-Za-z]:)/, "$1")).split("\\").join("/");
-      if (!foreign && !roots.some((r) => file.startsWith(r))) continue;
-      const { scriptSource: src } = await send("Debugger.getScriptSource", { scriptId: s.scriptId });
-      if (foreign) file = served(s.url, src, roots[0]);
-      if (!file) {
-        elsewhere.push(new URL(s.url).origin === "null" ? s.url.split("/", 3).join("/") : new URL(s.url).origin);
-        continue;
-      }
-      const name = file.slice(roots.find((r) => file.startsWith(r)).length);
-      if (OTHERS.test(name)) continue;
-      if (/\.min\.[cm]?js$/.test(file) || src.split("\n", 5).some((l) => l.length > 1000)) {
-        minified.push(name);
-        continue;
-      }
-      const first = scripts.get(s.scriptId)?.startLine ?? 0;
+      const name = await scripts.get(s.scriptId);
+      if (!name) continue;
       for (const f of s.functions) {
         const { startOffset: at, count } = f.ranges[0];
         if (at === 0 && !f.functionName) continue; // The file itself.
-        const line = first + src.slice(0, at).split("\n").length;
-        const key = `${name}:${line} ${f.functionName || src.slice(at, at + 60).split("\n")[0].trim()}`;
+        const key = name(f, at);
         ran[key] = ran[key] || count > 0;
       }
     }
-    return { ran, minified, elsewhere };
   };
+  let last = Promise.resolve();
+  return { ran, minified, elsewhere, take: () => (last = last.then(add).catch(() => {})) };
 }
