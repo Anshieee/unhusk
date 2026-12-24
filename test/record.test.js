@@ -130,4 +130,5 @@ test("errors of the app itself are kept", () => {
 test("the hosts and functions of both processes are listed", () => {
   assert.deepEqual(lock.hosts, ["127.0.0.1:48101", "127.0.0.1:48102", "127.0.0.1:48103"]);
   for (const f of [/^index\.html:\d+ .*onclick/, /^main\.js:\d+ .*app\.quit/]) assert.ok(lock.unreached.some((u) => f.test(u)), lock.unreached.join("\n"));
+  assert.deepEqual(lock.minified, ["library.min.js"]);
 });

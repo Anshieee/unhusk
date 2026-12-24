@@ -74,7 +74,7 @@ ${measure ? `<section><h2>Weight</h2><div class="scroll"><table><thead><tr><th s
 <p>A match here means the screens and words above match. It says nothing about the rest:</p>
 <dl>
 ${effects.length ? item("Left the window", effects.map((e) => `${esc(e.kind.replaceAll("-", " "))}${e.url || e.title || e.message ? ` <q>${esc(e.url ?? e.title ?? e.message)}</q>` : ""}`).join("<br>") + `<br><small>The original did this while it was recorded. Try it in the port by hand.</small>`) : ""}
-${check.unreached?.length ? item("Code no flow ran", `<ul class="code">${check.unreached.map((f) => `<li>${esc(f)}</li>`).join("")}</ul><small>${check.unreached.length} of the ${check.functions} functions in the original.</small>`) : ""}
+${check.unreached.length || check.minified.length ? item("Code no flow ran", `<ul class="code">${check.unreached.map((f) => `<li>${esc(f)}</li>`).join("")}</ul><small>${check.unreached.length} of the ${check.functions} functions in the files that were loaded.${check.minified.length ? ` Not looked into, because they are minified: ${check.minified.map(esc).join(", ")}.` : ""}</small>`) : ""}
 ${check.unused.length ? item("Targets no flow used", check.unused.map(esc).join(", ")) : ""}
 ${item("Never checked by unhusk", `<ul>${NEVER.map((x) => `<li>${x}</li>`).join("")}</ul>`)}
 </dl></section>

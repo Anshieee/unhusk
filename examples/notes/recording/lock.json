@@ -10,6 +10,7 @@
  "errors": [],
  "functions": 18,
  "unreached": [],
+ "minified": [],
  "platform": "darwin-arm64",
  "files": {
   "help/0.png": "435dbe74fd8d5831fd4e374242d25dd42f814cf8eadd59eb1b2cf5df863a21cd",

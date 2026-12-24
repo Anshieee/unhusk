@@ -2,7 +2,7 @@
 
 A green check means: on the screens you recorded, the port shows the same words and nearly the same pixels. That is a lot less than "the port is finished".
 
-**It only knows your flows.** A screen you did not record is a screen nobody compared. `record` lists the functions no flow ran, and `check` lists the targets you never used. Read both.
+**It only knows your flows.** A screen you did not record is a screen nobody compared. `record` lists the functions no flow ran, and `check` lists the targets you never used. Read both. In a minified file nobody can tell which functions are the app's own, so `record` only names the file.
 
 **It does not look at these at all:**
 

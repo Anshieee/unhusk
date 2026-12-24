@@ -65,7 +65,7 @@ export async function check(plan) {
     version: 1, verdict: looks.some((l) => l.state === "different") ? "different" : "same", limits: plan.limits, loosened: Object.keys(LIMITS).filter((k) => plan.limits[k] > LIMITS[k]), window: plan.window,
     recorded: { ...rec.lock.versions, platform: rec.lock.platform }, platform: `${process.platform}-${process.arch}`, made: { recording: rec.id, port }, looks,
     unused: Object.keys(plan.targets).filter((t) => !used.has(t)),
-    hosts: rec.lock.hosts, functions: rec.lock.functions, unreached: rec.lock.unreached, errors: rec.lock.errors,
+    hosts: rec.lock.hosts, functions: rec.lock.functions, unreached: rec.lock.unreached, minified: rec.lock.minified, errors: rec.lock.errors,
     effects: looks.flatMap((l) => l.effects.map((e) => ({ at: l.id, ...e }))),
   };
   writeJson(path.join(plan.results, "check.json"), result);

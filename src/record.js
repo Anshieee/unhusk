@@ -99,7 +99,7 @@ export async function record(plan, log) {
 
 async function recordInto(folder, plan, log) {
   let versions;
-  const hosts = new Set(), ran = {}, errors = [], empty = [], late = [];
+  const hosts = new Set(), minified = new Set(), ran = {}, errors = [], empty = [], late = [];
   await pool(plan.flows, 3, async (flow) => {
     const dir = path.join(folder, flow.slug);
     fs.mkdirSync(dir, { recursive: true });
@@ -108,6 +108,7 @@ async function recordInto(folder, plan, log) {
       const done = await runApp(plan, { steps, shots: dir, out: path.join(dir, "seen.json") });
       versions = done.versions;
       for (const h of done.hosts) hosts.add(h);
+      for (const f of done.minified) minified.add(f);
       const looks = readJson(path.join(dir, "seen.json"));
       const bad = looks.flatMap((l, i) => l.errors.map((e) => `${flow.slug}/${i}: ${e.split("\n")[0]}`));
       errors.push(...bad);
@@ -121,9 +122,10 @@ async function recordInto(folder, plan, log) {
     writeJson(path.join(dir, "seen.json"), readJson(path.join(dir, "seen.json")));
     log(`${bold(flow.name)} ${dim(`${steps.length + 1} looks`)}`);
   });
-  writeJson(path.join(folder, "lock.json"), { version: 1, plan: sha256(planKey(plan)), app: sources(plan), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached: Object.keys(ran).filter((k) => !ran[k]).sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
+  writeJson(path.join(folder, "lock.json"), { version: 1, plan: sha256(planKey(plan)), app: sources(plan), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached: Object.keys(ran).filter((k) => !ran[k]).sort(), minified: [...minified].sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
   const idle = Object.keys(ran).filter((k) => !ran[k]).sort();
   if (idle.length) log(`${dim("No flow ran these functions of the app:")}\n${idle.slice(0, 12).map((k) => `  ${k}`).join("\n")}${idle.length > 12 ? `\n  and ${idle.length - 12} more` : ""}`);
+  if (minified.size) log(dim(`Not looked into, because they are minified: ${[...minified].sort().join(", ")}`));
   if (empty.length) log(yellow(`The first screen of "${empty.join('", "')}" is empty. Look at its picture before you trust this recording.`));
   if (late.length) log(yellow(`The app was still loading something or waiting for an answer after 3 seconds, so these pictures were taken without it: ${late.sort().join(", ")}`));
   if (errors.length) log(yellow(`The app itself threw errors while it was recorded:\n${[...new Set(errors)].slice(0, 8).map((e) => `  ${e}`).join("\n")}`));
