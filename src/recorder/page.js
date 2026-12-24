@@ -65,6 +65,9 @@ export class Page {
     };
     wc.openDevTools = () => {};
     wc.print = () => note("print");
+    // These would go to the person's clipboard. The page has the app's own: see inside.js.
+    for (const [m, what] of Object.entries({ copy: "copy", cut: "cut", paste: "paste", pasteAndMatchStyle: "paste" })) wc[m] = () => void this.js(`document.execCommand("${what}")`).catch(() => {});
+    wc.copyImageAt = () => note("copy", { message: "an image" });
     // mailto: and the like leave the app for another one.
     wc.on("will-navigate", (e, url) => {
       const scheme = new URL(url).protocol.slice(0, -1), { protocol } = wc.session;

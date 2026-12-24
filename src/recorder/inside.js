@@ -1,7 +1,7 @@
 // What a page may not do while it is recorded: notify, make a sound, touch the clipboard, open a
 // panel of the system. It is noted instead. Runs right after clock.js, also in the preload.
 () => {
-  const { note, held } = globalThis.__unhusk;
+  const { note, board, held } = globalThis.__unhusk;
   if (held) return;
   globalThis.__unhusk.held = true;
 
@@ -29,29 +29,31 @@
       throw new DOMException("The user aborted a request.", "AbortError");
     };
 
-  // The page gets a clipboard of its own. The person's is neither read nor written.
-  let kept = "";
+  // The app gets a clipboard of its own. The person's is neither read nor written.
   const copy = (text) => {
-    kept = String(text);
-    note("copy", { message: `text: ${kept.slice(0, 200)}` });
+    board.set(String(text));
+    note("copy", { message: `text: ${String(text).slice(0, 200)}` });
   };
   if (globalThis.Clipboard) {
     Object.assign(Clipboard.prototype, {
       writeText: async (text) => copy(text),
-      readText: async () => kept,
+      readText: async () => board.get(),
       write: async (items) => {
         for (const i of items) i.types.includes("text/plain") ? copy(await (await i.getType("text/plain")).text()) : note("copy", { message: i.types.join(", ") });
       },
-      read: async () => (kept ? [new ClipboardItem({ "text/plain": new Blob([kept], { type: "text/plain" }) })] : []),
+      read: async () => (board.get() ? [new ClipboardItem({ "text/plain": new Blob([board.get()], { type: "text/plain" }) })] : []),
     });
   }
   const { execCommand } = Document.prototype;
   Document.prototype.execCommand = function (name, ...a) {
     const what = String(name).toLowerCase(), at = this.activeElement ?? this.body;
-    if (what === "paste") return execCommand.call(this, "insertText", false, kept);
-    if (what !== "copy" && what !== "cut") return execCommand.call(this, name, ...a);
-    const text = /^(input|textarea)$/i.test(at.tagName) ? at.value.slice(at.selectionStart, at.selectionEnd) : String(this.getSelection());
+    if (!/^(copy|cut|paste)$/.test(what)) return execCommand.call(this, name, ...a);
     const event = new ClipboardEvent(what, { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    if (what === "paste") {
+      event.clipboardData.setData("text/plain", board.get());
+      return !at.dispatchEvent(event) || execCommand.call(this, "insertText", false, board.get());
+    }
+    const text = /^(input|textarea)$/i.test(at.tagName) ? at.value.slice(at.selectionStart, at.selectionEnd) : String(this.getSelection());
     // An app that stops the event has put something else on the clipboard.
     if (!at.dispatchEvent(event)) copy(event.clipboardData.getData("text/plain"));
     else if (text) {

@@ -173,6 +173,13 @@ test("a page that waits by reading the clock gets on, and hears of its own error
 
 test("a date from elsewhere is a date", () => has(seen("reach", "clock")[1], "dates are dates"));
 
+const held = (kind) => seen("reach", "clock")[1].effects.filter((e) => e.kind === kind).map((e) => e.message ?? e.path).sort();
+
+test("the main process, the preload and the page share a clipboard, which is not the person's", () => {
+  assert.deepEqual(held("copy"), ["text: Selected", "text: from the main process"]);
+  has(seen("reach", "clock")[1], "pasted from the main process");
+});
+
 test("the same steps give the same recording", () => {
   assert.deepEqual(seen("keys"), seen("same-keys"));
   const picture = (flow, i) => decode(fs.readFileSync(path.join(dir, "recording", flow, `${i}.png`)));

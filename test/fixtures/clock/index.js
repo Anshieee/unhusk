@@ -63,8 +63,13 @@ $("leave").onclick = () => setTimeout(() => (location.href = "home.html"), 2000)
 $("busy").onclick = () => { for (const end = Date.now() + 50; Date.now() < end; ); say("done", "Done"); };
 $("fail").onclick = () => setTimeout(() => { throw new Error("in a timer"); }, 100);
 
+document.addEventListener("paste", (e) => { e.preventDefault(); say("pasted", `pasted ${e.clipboardData.getData("text/plain")}`); });
 $("reach").onclick = async () => {
+  api.write();
+  document.execCommand("paste");
   say("same", structuredClone(new Date()) instanceof Date && (await api.ask()) instanceof Date && new Date().constructor === Date ? "dates are dates" : "a date is not a date");
+  getSelection().selectAllChildren($("copied"));
+  api.send("copy");
 };
 customElements.define("x-fade", class extends HTMLElement {
   connectedCallback() {

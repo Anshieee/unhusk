@@ -69,7 +69,7 @@ let text = "";
 export const board = { get: () => text, set: (t) => void (text = String(t)) };
 
 /** Links, files and the clipboard. Its text also goes into every preload, so it uses only what it is given. */
-export function holdShell({ clipboard, nativeImage, shell }, note) {
+export function holdShell({ clipboard, nativeImage, shell }, note, board) {
   if (shell)
     Object.assign(shell, {
       openExternal: async (url) => note("open-url", { url: String(url) }),
@@ -79,26 +79,28 @@ export function holdShell({ clipboard, nativeImage, shell }, note) {
       beep: () => note("beep"),
     });
   if (!clipboard) return;
-  // The app gets a clipboard of its own. The person's is neither read nor written.
   const kept = new Map(), none = { Bookmark: { title: "", url: "" }, Image: nativeImage.createEmpty() };
-  for (const [k, what] of Object.entries({ Text: "text", HTML: "html", RTF: "rtf", Bookmark: "bookmark", FindText: "find text", Image: "image" })) {
+  for (const [k, what] of Object.entries({ HTML: "html", RTF: "rtf", Bookmark: "bookmark", FindText: "find text", Image: "image" })) {
     clipboard[`write${k}`] = (v) => (kept.set(k, v), note("copy", { message: k === "Image" ? "an image" : `${what}: ${String(v).slice(0, 200)}` }));
     clipboard[`read${k}`] = () => kept.get(k) ?? none[k] ?? "";
   }
+  const writeText = (t) => (board.set(t), note("copy", { message: `text: ${String(t).slice(0, 200)}` }));
   Object.assign(clipboard, {
-    write: (d) => (kept.set("Text", d.text).set("HTML", d.html), note("copy", { message: `text: ${String(d.text ?? "").slice(0, 200)}` })),
+    writeText,
+    readText: () => board.get(),
+    write: (d) => (kept.set("HTML", d.html), writeText(d.text ?? "")),
     writeBuffer: (format) => note("copy", { message: format }),
-    clear: () => kept.clear(),
+    clear: () => (kept.clear(), board.set("")),
     read: () => "",
     readBuffer: () => Buffer.alloc(0),
-    availableFormats: () => (kept.get("Text") ? ["text/plain"] : []),
+    availableFormats: () => (board.get() ? ["text/plain"] : []),
     has: () => false,
   });
 }
 
 export function hold(quit) {
   standIn(quit);
-  holdShell(electron, note);
+  holdShell(electron, note, board);
   // A second lock on macOS: an app that may not be activated cannot come to the front.
   app.dock?.hide();
   app.setActivationPolicy?.("prohibited");
