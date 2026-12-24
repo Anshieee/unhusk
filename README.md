@@ -87,7 +87,7 @@ A target is a CSS selector in the original and an element `.key("new")` in the p
 
 It means the screens you recorded show the same words and nearly the same pixels: a rectangular button one point off, or a flat colour 9 steps of 255 off, is already red. It says nothing about the tray, menus, sound, animations, screen readers, or a screen you did not record. `check` and every report print that list, and the report names the code your flows never reached.
 
-unhusk is young. It has been tried on two small apps on one Mac; on Linux only recording has been tried, and on Windows nothing. [All known limits](docs/limits.md), and [how it works](docs/how-it-works.md).
+unhusk is young. It has been tried on two small apps on one Mac; on Linux only recording has been tried, and on Windows nothing. [All known limits](docs/limits.md), [how it works](docs/how-it-works.md), and [every setting](docs/how-it-works.md#unhuskjson).
 
 The checker is tested against itself: a missing button, a missing hairline, a wrong colour, a control out of place, one wrong word, a frozen app, a port that crashes after drawing, an edited recording. All of them have to be caught before a change goes in.
 
