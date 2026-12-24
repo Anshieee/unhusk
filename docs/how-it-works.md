@@ -39,7 +39,7 @@ A screen is different when any of these is true (the first is exact, the others 
 4. **One line.** Wrong pixels form an unbroken straight line of 16 pt or more: a missing border, rule or underline.
 5. **One spot.** Wrong pixels fill a square of 2 × 2 pt: a missing dot, a chevron, a round corner of a filled box drawn square. It is never less than 3 × 3 pixels, which is 3 × 3 pt at scale 1.
 
-A pixel differs when its colour is outside everything the other picture has within one pixel around it, in either direction. At scale 2 a pixel is half a point, so a half point shift passes, and a full point is red for anything with a straight edge of 16 pt. How far outside depends on the place: 8 of 255 steps on a flat surface, up to 32 next to a strong edge, where two engines smooth text differently. The blinking caret is left out.
+A pixel differs when its colour is outside everything the other picture has within one pixel around it, in either direction. At scale 2 a pixel is half a point, so a half point shift passes, and a full point is red for anything with a straight edge of 16 pt. How far outside depends on the place: 8 of 255 steps on a flat surface, up to 32 next to a strong edge, where two engines smooth text differently. The blinking caret of the element with the focus is left out, unless it is larger than 4 × 64 pt.
 
 The limits are in `unhusk.json` under `limits` (`pixels`, `block`, `line`, `spot`). `check` and the report say so when they are looser than usual.
 

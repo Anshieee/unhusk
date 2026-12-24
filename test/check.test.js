@@ -55,12 +55,14 @@ test("a faithful port passes, and the report says what was not checked", async (
   assert.match(html, /https:\/\/www\.electronjs\.org/);
 });
 
-for (const fault of ["missing button", "wrong colour", "moved 4 pt", "missing title", "missing border", "wrong word", "swapped values", "hidden text only", "does not react"])
+for (const fault of ["missing button", "wrong colour", "moved 4 pt", "missing title", "missing border", "wrong word", "swapped values", "hidden text only", "does not react", "a caret as large as the window", "carets all over a button"])
   test(`caught: ${fault}`, async () => {
     const r = await run(project(), fault);
     assert.equal(r.verdict, "different");
     if (fault !== "does not react") assert.equal(r.looks.filter((l) => l.state === "same").length, 0);
   });
+
+test("the port's blinking caret is left out", async () => assert.equal((await run(project(), "a caret")).verdict, "same"));
 
 test("the command says by its exit code whether something differs, and names what it never looks at", async () => {
   const p = project();

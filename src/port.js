@@ -44,6 +44,9 @@ export function visible(tree) {
   return text;
 }
 
+/** The place of the blinking caret, which is not compared. A larger one could hide a mistake, so it is not left out. */
+const carets = (tree) => tree.elements.filter((e) => e.focused && e.caret?.[2] <= 4 && e.caret[3] <= 64).slice(0, 1).map((e) => e.caret);
+
 /** One look at the port: what it draws after the first `i` steps. It gets `patience` milliseconds to end. */
 export function look(plan, flow, i, dir, signal, patience = 120000) {
   const { events, looks } = script(flow.steps.slice(0, i), plan.targets);
@@ -67,7 +70,7 @@ export function look(plan, flow, i, dir, signal, patience = 120000) {
       if (err) return reject(new Problem(`the port drew "${flow.name}" look ${i} and then failed (${err.signal ?? `exit code ${err.code}`}).\n${log.trim().split("\n").slice(-5).join("\n")}`));
       try {
         const tree = readJson(`${base}.tree.json`), picture = decode(fs.readFileSync(`${base}.png`));
-        resolve({ picture, text: visible(tree), carets: tree.elements.filter((e) => e.focused && e.caret).map((e) => e.caret) });
+        resolve({ picture, text: visible(tree), carets: carets(tree) });
       } catch (e) {
         return reject(new Problem(`what the port wrote for "${flow.name}" look ${i} cannot be read: ${e.message}. unhusk was tried with the Rune commit named in docs/how-it-works.md`));
       }

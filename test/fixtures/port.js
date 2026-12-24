@@ -11,7 +11,9 @@ const seen = JSON.parse(fs.readFileSync(path.join(rec, "seen.json"), "utf8"))[i]
 const img = decode(fs.readFileSync(path.join(rec, `${i}.png`)));
 let text = seen.text;
 
-let tree = () => JSON.stringify({ viewport: [360, 420], elements: text.map((t) => ({ text: t.text, rect: t.rect ?? [0, 0, 10, 10] })) }), picture = () => encode(img);
+/** Where the port says that its carets blink. */
+let carets = [];
+let tree = () => JSON.stringify({ viewport: [360, 420], elements: [...text.map((t) => ({ text: t.text, rect: t.rect ?? [0, 0, 10, 10] })), ...carets.map((caret) => ({ rect: [0, 0, 360, 420], focused: true, caret }))] }), picture = () => encode(img);
 
 const each = ([x, y, w, h], f) => {
   for (let j = y * 2; j < (y + h) * 2; j++) for (let k = x * 2; k < (x + w) * 2; k++) f(img.data, (j * img.width + k) * 4, k, j);
@@ -38,6 +40,10 @@ const faults = {
   "missing border": () => {
     for (const r of [[20, 68, 254, 1], [20, 107, 254, 1], [20, 68, 1, 40], [273, 68, 1, 40]]) each(r, (d, p) => d.set([255, 255, 255], p));
   },
+  "a caret": () => ((carets = [[30, 80, 2, 17]]), each([30, 80, 2, 17], (d, p) => d.set([28, 25, 23], p))),
+  // Nothing that is called a caret may hide a missing button.
+  "a caret as large as the window": () => ((carets = [[0, 0, 360, 420]]), faults["missing button"]()),
+  "carets all over a button": () => ((carets = Array.from({ length: 29 }, (_, i) => [282 + i * 2, 68, 2, 40])), faults["missing button"]()),
   "wrong colour again": () => each(ADD, (d, p) => d[p] < 60 && d.set([28, 120, 25], p)),
   // Saves something on every start, and shows it when it finds it again.
   "remembers": () => {
