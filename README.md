@@ -74,7 +74,7 @@ A target is a CSS selector in the original and an element `.key("new")` in the p
 | | |
 |---|---|
 | `scan [APP]` | List the Electron APIs an app uses and what Rune has for each |
-| `init APP` | Write `unhusk.json` for an app. `--force` writes it again |
+| `init APP` | Write `unhusk.json` for an app. `--force` looks at the app again and keeps what you wrote |
 | `record` | Run the Electron app and record every flow. Lists the functions no flow ran |
 | `check` | Run the same flows on the port and compare |
 | `accept ID --reason "…"` | Keep a difference on purpose. It ends if either side changes |
