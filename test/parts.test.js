@@ -125,6 +125,26 @@ test("small marks count: a chevron, a dot, a lost round corner", () => {
   assert.ok(!fails(comparePixels(box(16), box(15), 2)));
 });
 
+test("a missing check box is caught wherever it stands", () => {
+  // Thin lines around nothing: too short to count as a line, too thin for a spot.
+  for (let size = 10; size < 16; size++)
+    for (let x = 6; x < 18; x++)
+      for (let y = 6; y < 18; y++) {
+        const box = rect(rect(canvas(54, 54), x, y, size * 2, size * 2, [60, 60, 60]), x + 2, y + 2, size * 2 - 4, size * 2 - 4, [255, 255, 255]);
+        const px = comparePixels(box, canvas(54, 54), 2);
+        assert.ok(px.block > LIMITS.block, `${size} pt at ${x / 2}, ${y / 2}: ${px.block}%`);
+      }
+});
+
+test("the worst squares are named by where they are, none over another", () => {
+  const px = comparePixels(rect(rect(canvas(400, 200), 31, 41, 24, 24, [0, 0, 0]), 301, 101, 24, 12, [0, 0, 0]), canvas(400, 200), 2);
+  assert.deepEqual(px.blocks[0], { x: 15.5, y: 20.5, share: 100 });
+  assert.equal(px.blocks.find((b) => b.x > 100).share, 50);
+  for (const [i, a] of px.blocks.entries()) for (const b of px.blocks.slice(i + 1)) assert.ok(Math.abs(a.x - b.x) >= 12 || Math.abs(a.y - b.y) >= 12);
+  // A window smaller than a square is looked at too.
+  assert.equal(comparePixels(rect(canvas(20, 20), 0, 0, 20, 20, [0, 0, 0]), canvas(20, 20), 2).block, 69.44);
+});
+
 test("size counts every file once and leaves out what is skipped", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
   fs.mkdirSync(path.join(dir, "a/b"), { recursive: true });

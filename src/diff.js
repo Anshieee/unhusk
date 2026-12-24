@@ -25,6 +25,31 @@ const flat = ({ data }) => {
 };
 
 /**
+ * The five squares with the most wrong pixels, none over another. They begin at any pixel: on a
+ * grid, a small check box between two of them would be split and fill neither.
+ */
+function worst(bad, W, H, side) {
+  const w = Math.max(1, W - side + 1), h = Math.max(1, H - side + 1), sums = new Uint32Array(w * h), column = new Uint32Array(W), out = [];
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) column[x] += bad[y * W + x] - (y < side ? 0 : bad[(y - side) * W + x]);
+    if (y < side - 1 && y < H - 1) continue;
+    for (let x = 0, n = 0; x < W; x++) {
+      n += column[x] - (x < side ? 0 : column[x - side]);
+      if (x >= side - 1 || x === W - 1) sums[Math.max(0, y - side + 1) * w + Math.max(0, x - side + 1)] = n;
+    }
+  }
+  while (out.length < 5) {
+    const most = { n: 0 };
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++)
+        if (sums[y * w + x] > most.n && !out.some((o) => Math.abs(o.x - x) < side && Math.abs(o.y - y) < side)) Object.assign(most, { x, y, n: sums[y * w + x] });
+    if (!most.n) break;
+    out.push(most);
+  }
+  return out;
+}
+
+/**
  * A pixel is different when its colour is outside everything the other picture has within a pixel
  * of it, in either direction. Text drawn by another engine, half a point off, passes at scale 2.
  * A block is a 12 pt square: one wrong block fails a screen even when the rest is empty and equal.
@@ -91,16 +116,8 @@ export function comparePixels(a, b, scale, ignore = []) {
       for (let x = 0; x < W; x++) spot = Math.max(spot, (here[x + 1] = bad[y * W + x] ? 1 + Math.min(above[x], above[x + 1], here[x]) : 0));
     if (spot < GRAIN) spot = 0;
   }
-  const side = Math.round(BLOCK * scale), blocks = [];
-  // Blocks overlap by half, so a mark on a boundary is not split in two.
-  if (count) for (let y = 0; y < H; y += side / 2)
-    for (let x = 0; x < W; x += side / 2) {
-      let n = 0;
-      for (let j = y; j < Math.min(H, y + side); j++) for (let i = x; i < Math.min(W, x + side); i++) n += bad[j * W + i];
-      if (n) blocks.push({ x: x / scale, y: y / scale, share: (n / (side * side)) * 100 });
-    }
-  blocks.sort((p, q) => q.share - p.share);
-  const round = (n) => Math.round(n * 100) / 100;
+  const round = (n) => Math.round(n * 100) / 100, side = Math.round(BLOCK * scale);
+  const blocks = count ? worst(bad, W, H, side).map(({ x, y, n }) => ({ x: x / scale, y: y / scale, share: round((n / (side * side)) * 100) })) : [];
   const map = Buffer.alloc(W * H * 4);
   for (let i = 0; i < W * H; i++) {
     const g = 255 - (255 - (B[i * 3] + B[i * 3 + 1] + B[i * 3 + 2]) / 3) * 0.25;
@@ -109,7 +126,7 @@ export function comparePixels(a, b, scale, ignore = []) {
     map[i * 4 + 2] = bad[i] ? 72 : g;
     map[i * 4 + 3] = 255;
   }
-  return { pixels: round((count / (W * H)) * 100), block: round(blocks[0]?.share ?? 0), line: round(line / scale), spot: round(spot / scale), blocks: blocks.slice(0, 5).map((k) => ({ ...k, share: round(k.share) })), map: { width: W, height: H, data: map } };
+  return { pixels: round((count / (W * H)) * 100), block: blocks[0]?.share ?? 0, line: round(line / scale), spot: round(spot / scale), blocks, map: { width: W, height: H, data: map } };
 }
 
 /** Characters that take no room: where a word may break, which way it runs, how a sign is drawn. */
