@@ -297,6 +297,24 @@ test("scan finds messages that go by another name than ipcMain and ipcRenderer",
   fs.rmSync(dir, { recursive: true });
 });
 
+test("scan reads built files when an app has no others, and else says which it left out", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-")), put = (f, code) => (fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }), fs.writeFileSync(path.join(dir, f), code));
+  // As in a folder that is made for the installer: the app is in there built, next to a script or two.
+  put("package.json", '{ "main": "dist/main/main.js" }');
+  put("notarize.js", "exit()");
+  put("dist/main/main.js", `const { Tray } = require("electron");\nipcMain.handle("open", () => new Tray());${" ".repeat(3e6)}`);
+  put("coverage/lcov.js", "ipcMain.handle('no')");
+  let r = scan(dir);
+  assert.deepEqual([r.items.map((i) => i.name), r.channels.map((c) => c.name), r.files, r.unread], [["Tray"], ["open"], 2, []]);
+  assert.doesNotMatch(printScan(r), /Not read/);
+  put("src/main.ts", 'import { shell } from "electron";\nshell.beep();');
+  put("packages/ui/build/index.js", "draw()");
+  r = scan(dir);
+  assert.deepEqual([r.items.map((i) => i.name), r.channels, r.files, r.unread], [["shell"], [], 2, ["dist", "packages/ui/build"]]);
+  assert.match(printScan(r), /\nNot read, because built files usually lie there: dist\/, packages\/ui\/build\/\n/);
+  fs.rmSync(dir, { recursive: true });
+});
+
 test("scan tells the answers in Rune's own table from those of unhusk", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
   fs.writeFileSync(path.join(dir, "package.json"), "{}");
