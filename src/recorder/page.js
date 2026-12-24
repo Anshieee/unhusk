@@ -4,7 +4,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { KEYS } from "../plan.js";
-import { holdShell, note, noteLink, noted } from "./held.js";
+import { UNSEEN, holdShell, note, noteLink, noted } from "./held.js";
 import { startReach } from "./reach.js";
 
 const electron = createRequire(import.meta.url)("electron");
@@ -86,7 +86,7 @@ export class Page {
       const said = theirs(details);
       if (said?.action !== "allow") return said;
       note("open-window", { url: details.url });
-      return { ...said, overrideBrowserWindowOptions: { ...said.overrideBrowserWindowOptions, show: false, opacity: 0, fullscreen: false, kiosk: false } };
+      return { ...said, overrideBrowserWindowOptions: { ...said.overrideBrowserWindowOptions, ...UNSEEN } };
     });
     answer(({ url }) => (note("open-url", { url }), { action: "deny" }));
   }

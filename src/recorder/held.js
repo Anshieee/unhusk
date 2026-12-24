@@ -32,11 +32,15 @@ class Tray extends EventEmitter {
   }
 }
 
-/** Every window starts hidden and stays hidden, so that nothing takes the keyboard from the person. */
+/**
+ * What every window is told, so that nothing takes the keyboard from the person. On Linux the only
+ * screen is in memory (see record.js), and a window that is hidden or see-through is never drawn.
+ */
+export const UNSEEN = { ...(process.platform === "linux" ? { show: true, opacity: 1 } : { show: false, opacity: 0 }), fullscreen: false, kiosk: false, simpleFullscreen: false };
 const hidden = (Window, check) => new Proxy(Window, {
   construct(target, [options], self) {
     check?.();
-    return Reflect.construct(target, [{ ...options, show: false, opacity: 0, fullscreen: false, kiosk: false, simpleFullscreen: false }], self);
+    return Reflect.construct(target, [{ ...options, ...UNSEEN }], self);
   },
 });
 
@@ -97,8 +101,6 @@ export function hold(quit) {
   if (app.dock) app.dock.show = async () => {};
   for (const m of ["focus", "show", "setActivationPolicy"]) app[m] = () => {};
   app.on("browser-window-created", (_e, win) => {
-    // On Linux there is no screen to show it on (see record.js), and a hidden window is never drawn.
-    if (process.platform === "linux") win.showInactive();
     for (const m of ["show", "showInactive", "focus", "maximize", "setFullScreen", "setSimpleFullScreen", "setKiosk", "setOpacity", "moveTop", "restore"]) win[m] = () => {};
     if (process.platform === "linux") win.hide = win.minimize = () => {};
     else win.hide();
