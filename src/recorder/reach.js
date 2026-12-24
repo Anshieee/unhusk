@@ -58,8 +58,7 @@ export async function startReach(send, on, roots) {
   };
   on("Debugger.scriptParsed", (p) => {
     if (p.scriptLanguage === "WebAssembly" || (!SERVED.test(p.url) && !roots.some((r) => local(p.url).startsWith(r)))) return;
-    // It is read as soon as it is there: nobody can once its page was left.
-    scripts.set(p.scriptId, Promise.resolve(p).then(naming).catch(() => {}));
+    scripts.set(p.scriptId, p);
   });
   await send("Debugger.enable");
   await send("Profiler.enable");
@@ -68,7 +67,9 @@ export async function startReach(send, on, roots) {
   const add = async () => {
     const { result } = await send("Profiler.takePreciseCoverage");
     for (const s of result) {
-      const name = await scripts.get(s.scriptId);
+      const script = scripts.get(s.scriptId);
+      // Not when it is parsed: Electron 30 often crashes when it is asked for a source that early.
+      const name = script && (await (script.naming ??= naming(script).catch(() => {})));
       if (!name) continue;
       for (const f of s.functions) {
         const { startOffset: at, count } = f.ranges[0];
