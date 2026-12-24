@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+// Stands in for a port: shows what was recorded, with one planted fault.
+import fs from "node:fs";
+import path from "node:path";
+import { decode, encode } from "../../src/png.js";
+
+const arg = (n) => process.argv[process.argv.indexOf(n) + 1];
+const snap = arg("--snap"), i = path.basename(snap, ".png"), flow = path.basename(path.dirname(snap));
+const rec = path.join(process.cwd(), "recording", flow);
+const seen = JSON.parse(fs.readFileSync(path.join(rec, "seen.json"), "utf8"))[i];
+const img = decode(fs.readFileSync(path.join(rec, `${i}.png`)));
+let text = seen.text;
+
+const each = ([x, y, w, h], f) => {
+  for (let j = y * 2; j < (y + h) * 2; j++) for (let k = x * 2; k < (x + w) * 2; k++) f(img.data, (j * img.width + k) * 4, k, j);
+};
+const ADD = [282, 68, 58, 40];
+const faults = {
+  none() {},
+  "missing button": () => each(ADD, (d, p) => d.set([250, 250, 249], p)),
+  "wrong colour": () => each(ADD, (d, p) => d[p] < 60 && d.set([28, 25, 120], p)),
+  "moved 4 pt": () => {
+    const old = Buffer.from(img.data);
+    each([20, 60, 330, 60], (d, p, x, y) => old.copy(d, p, ((y - 8) * img.width + x) * 4, ((y - 8) * img.width + x) * 4 + 4));
+  },
+  "missing title": () => each([20, 20, 80, 32], (d, p) => d.set([250, 250, 249], p)),
+  "wrong word": () => (text = text.map((t) => (t.text === "Notes" ? { ...t, text: "Note" } : t))),
+  "hidden text only": () => (text = [...text, { text: "Extra", rect: [0, 0, 10, 10] }]),
+  "does not react": () => {
+    const zero = decode(fs.readFileSync(path.join(rec, "0.png")));
+    zero.data.copy(img.data);
+    text = JSON.parse(fs.readFileSync(path.join(rec, "seen.json"), "utf8"))[0].text;
+  },
+  "missing border": () => {
+    for (const r of [[20, 68, 254, 1], [20, 107, 254, 1], [20, 68, 1, 40], [273, 68, 1, 40]]) each(r, (d, p) => d.set([255, 255, 255], p));
+  },
+  "wrong colour again": () => each(ADD, (d, p) => d[p] < 60 && d.set([28, 120, 25], p)),
+  // Saves something on every start, and shows it when it finds it again.
+  "remembers": () => {
+    const f = path.join(process.env.HOME, "state.txt");
+    if (fs.existsSync(f)) text = [...text, { text: "Remembered", rect: [0, 0, 10, 10] }];
+    fs.writeFileSync(f, "x");
+  },
+  "fails after drawing": () => (process.exitCode = 1, console.error("panicked at the end")),
+  crash: () => process.exit(3),
+};
+faults[arg("--fault")]();
+fs.writeFileSync(snap, encode(img));
+fs.writeFileSync(arg("--tree"), JSON.stringify({ viewport: [360, 420], elements: text.map((t) => ({ text: t.text, rect: t.rect })) }));
