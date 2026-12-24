@@ -226,10 +226,9 @@ if (job.page) {
   const session = new Session();
   session.connect();
   seen.reach.push(await startReach((m, p) => session.post(m, p), (m, f) => session.on(m, (e) => f(e.params)), job.roots));
-  try {
-    require(main);
-  } catch (e) {
-    if (e.code !== "ERR_REQUIRE_ESM" && e.code !== "ERR_REQUIRE_ASYNC_MODULE") throw e;
+  // Electron's own rule. In some versions require() takes such a file too, but does not wait for its end.
+  if (!/\.mjs$/.test(main) && (pkg.type !== "module" || /\.cjs$/.test(main))) require(main);
+  else {
     // Electron is not ready until this file ends, just as it waits for the app's own when nobody records.
     const stuck = setTimeout(() => quit(1, { error: `the app's main file had not loaded after ${job.patience} s, and Electron opens nothing before that. "await app.whenReady()" at its top level waits for ever, also without unhusk. Write app.whenReady().then(() => { … }) instead` }), job.patience * 1000);
     await import(pathToFileURL(main)).catch((e) => quit(1, { error: `the app's main process threw: ${e.stack}` }));
