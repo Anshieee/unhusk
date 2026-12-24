@@ -3,6 +3,8 @@
 // the same document, so the page leads and the two talk through events.
 (START, preload) => {
   if (globalThis.__unhusk) return void (preload && globalThis.__unhusk.join(preload));
+  // Where no script may run, as in <iframe sandbox>, no timer ever ends, and nobody asks for the time.
+  if (!preload && globalThis.matchMedia?.("(scripting: none)").matches) return;
   const real = { setTimeout: globalThis.setTimeout.bind(globalThis), frame: globalThis.requestAnimationFrame.bind(globalThis), now: performance.now.bind(performance) };
   let now = 0; // Milliseconds since START.
   let seq = 0;

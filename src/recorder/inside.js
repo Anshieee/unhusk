@@ -1,8 +1,8 @@
 // What a page may not do while it is recorded: notify, make a sound, touch the clipboard, open a
 // panel of the system. It is noted instead. Runs right after clock.js, also in the preload.
 () => {
-  const { note, board, heldBack } = globalThis.__unhusk;
-  if (heldBack) return;
+  if (!globalThis.__unhusk || globalThis.__unhusk.heldBack) return;
+  const { note, board } = globalThis.__unhusk;
   globalThis.__unhusk.heldBack = true;
 
   if (globalThis.Notification) {
