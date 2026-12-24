@@ -92,7 +92,7 @@ export function runApp(plan, extra, signal) {
       signal?.removeEventListener("abort", kill);
       const said = fs.existsSync(job.result) && readJson(job.result);
       clean();
-      if (said?.done) return resolve(said);
+      if (said?.done || said?.alone) return resolve(said);
       if (said?.error) return reject(new Problem(said.error));
       if (broken) return reject(new Problem(program === "xvfb-run" ? `Electron ${major(electron)} needs xvfb to run unseen on Linux. Install it (on Ubuntu: sudo apt install xvfb), or use Electron 43 or newer` : `could not start ${electron}: ${broken.message}`));
       // xvfb-run puts the errors of the program into its output.
@@ -214,36 +214,42 @@ export async function record(plan, log) {
 const PART = /\.([cm]?js|html?|css|wasm|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf) \w+$/i;
 const nameOf = (line) => line.slice(0, line.lastIndexOf(" "));
 
+/** What an app says that cannot run twice at the same time. */
+class Alone extends Error {}
+
 async function recordInto(folder, plan, log) {
-  let versions;
   const before = sources(plan);
-  const hosts = new Set(), minified = new Set(), elsewhere = new Set(), views = new Set(), moves = new Set(), ran = {}, errors = [], empty = [], late = [];
-  await pool(plan.flows, 3, async (flow, _i, signal) => {
-    const dir = path.join(folder, flow.slug);
+  const recordFlow = (together) => async (flow, _i, signal) => {
+    const dir = path.join(folder, flow.slug), file = path.join(dir, "seen.json");
     fs.mkdirSync(dir, { recursive: true });
     const steps = flow.steps.map((s) => ({ ...s, selector: s.target && plan.targets[s.target].electron }));
     try {
-      const done = await runApp(plan, { steps, shots: dir, out: path.join(dir, "seen.json") }, signal);
-      versions = done.versions;
-      for (const h of done.hosts) hosts.add(h);
-      for (const f of done.minified) minified.add(f);
-      for (const o of done.elsewhere) elsewhere.add(o);
-      for (const v of done.views) views.add(v);
-      for (const [from, to] of done.moves) moves.add(`${from} closed during "${flow.name}", and the recording went on in ${to}`);
-      const looks = readJson(path.join(dir, "seen.json"));
+      const done = await runApp(plan, { steps, shots: dir, out: file, together }, signal);
+      if (done.alone) throw new Alone(done.alone);
+      const looks = readJson(file);
       if (looks.length !== steps.length + 1 || looks.some((_, i) => !fs.existsSync(path.join(dir, `${i}.png`)))) throw new Problem(`not all of its pictures are in ${dir}. Is something else writing there?`);
-      const bad = looks.flatMap((l, i) => l.errors.map((e) => `${flow.slug}/${i}: ${e.split("\n")[0]}`));
-      errors.push(...bad);
-      if (!looks[0].text.length && looks[0].elements.length < 2) empty.push(flow.name);
-      looks.forEach((l, i) => l.late && late.push(`${flow.slug}/${i}`));
-      for (const [k, v] of Object.entries(done.reach)) ran[k] = ran[k] || v;
+      // Pretty-printed so that a change in the recording can be read in a diff.
+      writeJson(file, looks);
+      log(`${bold(flow.name)} ${dim(plural(looks.length, "look"))}`);
+      return { flow, looks, ...done };
     } catch (e) {
       throw e instanceof Problem ? new Problem(`flow "${flow.name}": ${e.message}`) : e;
     }
-    // Pretty-printed so that a change in the recording can be read in a diff.
-    writeJson(path.join(dir, "seen.json"), readJson(path.join(dir, "seen.json")));
-    log(`${bold(flow.name)} ${dim(plural(steps.length + 1, "look"))}`);
+  };
+  const all = await pool(plan.flows, 3, recordFlow(plan.flows.length > 1)).catch((e) => {
+    if (!(e instanceof Alone)) throw e;
+    log(dim(`The app ${e.message}, so its flows are recorded one at a time.`));
+    return pool(plan.flows, 1, recordFlow(false));
   });
+  const { versions } = all[0], ran = {}, errors = [], empty = [], late = [], moves = new Set();
+  const [hosts, minified, elsewhere, views] = ["hosts", "minified", "elsewhere", "views"].map((k) => new Set(all.flatMap((done) => done[k])));
+  for (const { flow, looks, ...done } of all) {
+    errors.push(...looks.flatMap((l, i) => l.errors.map((e) => `${flow.slug}/${i}: ${e.split("\n")[0]}`)));
+    if (!looks[0].text.length && looks[0].elements.length < 2) empty.push(flow.name);
+    looks.forEach((l, i) => l.late && late.push(`${flow.slug}/${i}`));
+    for (const [k, v] of Object.entries(done.reach)) ran[k] = ran[k] || v;
+    for (const [from, to] of done.moves) moves.add(`${from} closed during "${flow.name}", and the recording went on in ${to}`);
+  }
   const now = sources(plan), was = new Set(before), is = new Set(now), changed = before.filter((l) => PART.test(l) && !is.has(l)).map(nameOf);
   if (changed.length) throw new Problem(`the app changed while it was recorded: ${changed.slice(0, 3).join(", ")}. Run: unhusk record`);
   const wrote = [...new Set([...was.symmetricDifference(is)].map(nameOf))];

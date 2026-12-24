@@ -26,7 +26,7 @@ function placed(name, plan, as = name) {
   return file;
 }
 const said = {};
-const recorded = (name, plan) => record(loadPlan(placed(name, plan)), (line) => (said[name] = `${said[name] ?? ""}${line}\n`));
+const recorded = (name, plan, as = name) => record(loadPlan(placed(name, plan, as)), (line) => (said[as] = `${said[as] ?? ""}${line}\n`));
 
 const stuck = { flows: { a: [] } };
 const childOf = (name) => path.join(root, name, "app/child");
@@ -70,6 +70,12 @@ before(async () => {
   const many = record(loadPlan(large), () => {});
   const helpers = recorded("helpers", { window: { width: 300, height: 200 }, targets: { add: "#add", ask: "#ask" }, flows: { ask: ["click add", "wait 5m", "click ask"] } });
   const signin = recorded("signin", { targets: { name: "#name" }, flows: { "sign in": ["click name", "type Ada", "press Enter", "wait 2s"] } });
+  // Both want the same port, so the second one waits for the first.
+  const server = recorded("server", { flows: { a: ["wait 1s"], b: ["wait 1s"] } }).then(() => {
+    fs.mkdirSync(path.join(root, "server-here/app"), { recursive: true });
+    fs.writeFileSync(path.join(root, "server-here/app/here"), "");
+    return recorded("server", { flows: { a: [], b: [] } }, "server-here");
+  });
   const tray = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", targets: { far: "#far" }, flows: { start: ["wait 1s", "click far"] } });
   await recorded("app", {
     window: { width: 300, height: 480 },
@@ -79,7 +85,7 @@ before(async () => {
       reach: ["click reach"], throws: ["click throw"], long: ["wait 1h"], save: ["wait 1s", "click save"], time: ["wait 5s", "click time"], next: ["wait 10s", "click next", "wait 3s"], soon: ["click soon", "wait 5s"], never: ["click never"],
     },
   });
-  await Promise.all([tray, clock, many, helpers, signin]);
+  await Promise.all([tray, clock, many, helpers, signin, server]);
   lock = JSON.parse(fs.readFileSync(path.join(dir, "recording/lock.json"), "utf8"));
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -194,6 +200,12 @@ test("another window and a <webview> live on the clock of the page they work for
 });
 
 test("a page that lies over the window's own is in no picture, which is said", () => assert.match(said.helpers, /lays other pages over its window .*: app\/inner\.html\./));
+
+test("an app that needs a port for itself is recorded one flow at a time", () => {
+  for (const as of ["server", "server-here"]) for (const flow of ["a", "b"]) assert.deepEqual(words(seen(flow, as)[0]), ["My own server"]);
+  assert.match(said.server, /The app starts Electron.*, so its flows are recorded one at a time\./i);
+  assert.match(said["server-here"], /The app listens on port 48104, so its flows are recorded one at a time\./);
+});
 
 test("a page that opens by itself opens when it was asked to, with no frame in it either", () => assert.deepEqual(words(seen("leave", "clock")[2]), ["Opened at 12:00:02", "8 seconds"]));
 

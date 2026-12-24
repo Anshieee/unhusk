@@ -1,8 +1,11 @@
 // Electron's entry point while recording. It starts the app's own main process with nothing on
 // screen, plays the steps in its window, and saves what that shows.
 import { createRequire, syncBuiltinESMExports } from "node:module";
+import { ChildProcess } from "node:child_process";
 import diagnostics from "node:diagnostics_channel";
+import { errorMonitor } from "node:events";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 import { Session } from "node:inspector/promises";
 import { pathToFileURL } from "node:url";
@@ -22,10 +25,13 @@ const exit = app.exit.bind(app);
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 let doing = "the start";
 let over = false;
+let started; // The last program that the app started.
 /** Says how it ended, once: what is interrupted by the end fails too. */
 const quit = (code, m) => {
   if (over) return;
   over = true;
+  // Another flow's program may have had what this one's needed.
+  if (m.error && job.together && started) m = { alone: `starts ${started}` };
   // Into a file: of what is printed, only the first 64 KB get out before the app has ended.
   fs.writeFileSync(`${job.result}.part`, JSON.stringify(m));
   fs.renameSync(`${job.result}.part`, job.result);
@@ -53,6 +59,24 @@ for (const m of ["request", "fetch"]) {
     return old(to, ...a);
   };
 }
+
+// Several flows are recorded at the same time, each in an app of its own. That goes wrong when all of
+// them want the same port, or start a program that goes on running and may want one.
+const alone = (why) => job.together && quit(0, { alone: why });
+const { listen } = net.Server.prototype;
+net.Server.prototype.listen = function (...a) {
+  const place = a[0]?.path ?? a[0]?.port ?? a[0];
+  if (/string|number/.test(typeof place) && Number(place) !== 0 && !String(place).startsWith(path.dirname(job.profile))) alone(`listens on ${Number(place) ? `port ${place}` : place}`);
+  this.once(errorMonitor, (e) => e.code === "EADDRINUSE" && seen.thrown.push(`main process: ${e.message}. Another program has it`));
+  return listen.apply(this, a);
+};
+const { spawn } = ChildProcess.prototype;
+ChildProcess.prototype.spawn = function (...a) {
+  const failed = spawn.apply(this, a);
+  if (failed) return failed;
+  const name = (started = path.basename(this.spawnfile));
+  setTimeout(() => this.exitCode === null && this.signalCode === null && alone(`starts ${name}`), 1000).unref();
+};
 
 const windows = [];
 const pages = new WeakMap();
