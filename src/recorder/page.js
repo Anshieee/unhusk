@@ -31,6 +31,17 @@ const under = (x, y) => `(function look(root) {
 })(document)`;
 const FOCUSED = "(function look(root) { const e = root.activeElement; return (e?.shadowRoot && look(e.shadowRoot)) || e; })(document)";
 
+/**
+ * For the first page only: the empty one before it (see `blank`) still counts in `history.length`.
+ * Going back, the page hears the right number from the browser.
+ */
+const FIRST = `(() => {
+  const { get, ...how } = Object.getOwnPropertyDescriptor(History.prototype, "length");
+  let extra = 1;
+  navigation.addEventListener("currententrychange", (e) => e.navigationType === "traverse" && (extra = 0));
+  Object.defineProperty(History.prototype, "length", { ...how, get() { return get.call(this) - extra; } });
+})();`;
+
 /** What opens a window of the system, which nobody can look into, and the keys that open it. */
 const PANELS = [
   { is: "select:not([multiple]):is(:not([size]), [size='0'], [size='1'])", keys: ["Space", ...(process.platform === "darwin" ? ["ArrowUp", "ArrowDown"] : ["Enter"])], instead: 'Go to it with "press Tab" and type the first letters of the option' },
@@ -189,6 +200,8 @@ export class Page {
     await this.cdp("Network.enable");
     await this.cdp("Page.setInterceptFileChooserDialog", { enabled: true });
     await this.cdp("Page.addScriptToEvaluateOnNewDocument", { source: `(${CLOCK})(${Date.parse(job.clock)});\n(${INSIDE})();` });
+    const first = await this.cdp("Page.addScriptToEvaluateOnNewDocument", { source: FIRST });
+    wc.once("did-navigate", () => this.cdp("Page.removeScriptToEvaluateOnNewDocument", first).catch(() => {}));
     await this.cdp("Emulation.setFocusEmulationEnabled", { enabled: true });
     await this.cdp("Emulation.setLocaleOverride", { locale: job.locale }).catch(() => {});
     await this.cdp("Emulation.setTimezoneOverride", { timezoneId: job.timezone });

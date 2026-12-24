@@ -157,10 +157,10 @@ test("what a frame does outside the window is noted", () => {
 });
 
 test("the next page goes on where the one before it was left", () => {
-  assert.deepEqual(words(seen("next")[2]), ["Opened at 12:00:10", "0 ticks"]);
-  assert.deepEqual(words(seen("next")[3]), ["Opened at 12:00:10", "3 ticks, 12:00:13"]);
+  assert.deepEqual(words(seen("next")[2]), ["Opened at 12:00:10, page 2", "0 ticks"]);
+  assert.deepEqual(words(seen("next")[3]), ["Opened at 12:00:10, page 2", "3 ticks, 12:00:13"]);
   // It opens by itself in the middle of a wait.
-  assert.deepEqual(words(seen("soon")[2]), ["Opened at 12:00:02", "3 ticks, 12:00:05"]);
+  assert.deepEqual(words(seen("soon")[2]), ["Opened at 12:00:02, page 2", "3 ticks, 12:00:05"]);
 });
 
 test("of several windows the right one is recorded, and what went wrong names the others", async () => {
@@ -173,8 +173,8 @@ test("when the window closes, the recording goes on in the next one, and says so
   const { looks, moves: [[from, to]] } = await opened[2];
   assert.deepEqual([looks[0], looks[2], from.includes("Starting"), to.includes("Main")], [["Starting"], ["Main"], true, true]);
   const [login, , , home, later] = seen("sign-in", "signin");
-  has(home, "Hello Ada", "0 ticks");
-  assert.deepEqual([login.elements.at(-1).placeholder, words(later)], ["Your name", ["Hello Ada", "2 ticks at 12:00:03"]]);
+  has(home, "Hello Ada, page 1", "0 ticks");
+  assert.deepEqual([login.elements.at(-1).placeholder, words(later)], ["Your name", ["Hello Ada, page 1", "2 ticks at 12:00:03"]]);
   assert.match(said.signin, /A window closed:\n  app\/login\.html closed during "sign in", and the recording went on in app\/home\.html\?name=Ada\nIf the first/);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, "signin/recording/lock.json"), "utf8")).unreached, ["home.html:6 neverCalled"]);
 });
