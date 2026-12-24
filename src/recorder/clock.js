@@ -285,6 +285,7 @@
     note: (...a) => note(...a),
     /** Whether something was not waited for any longer since this was last asked. */
     late: () => ((patience = 10000), [late, (late = false)][0]),
+    time: () => now,
     /** Sets the time without letting it pass. */
     start(time) {
       for (const t of timers.values()) t.at += time - now;
@@ -354,5 +355,8 @@
   } else {
     hear("start", (time) => globalThis.__unhusk.start(time));
     tell("ask");
+    try {
+      if (parent !== globalThis) globalThis.__unhusk.start(parent.__unhusk.time());
+    } catch {} // The page around this frame is from another site.
   }
 }

@@ -1,5 +1,7 @@
 <!doctype html>
 <script>
+  const opened = new Date().toISOString().slice(11, 19);
+  if (location.hash) parent.postMessage(`A frame opened at ${opened}`, "*");
   setInterval(() => parent.postMessage("tick", "*"), 1000);
   setTimeout(() => globalThis.showOpenFilePicker?.().catch(() => {}), 1000);
 </script>

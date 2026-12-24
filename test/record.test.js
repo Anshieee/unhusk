@@ -140,6 +140,7 @@ test("page, preload and frames share one clock", () => {
   // Before Electron 35 a frame keeps the real one: see docs/limits.md.
   const frame = parseInt(lock.versions.electron) < 35 ? "\\d+" : 5;
   assert.match(words(seen("time")[2]).join("|"), new RegExp(`Page 12:00:05\\.000, preload 12:00:05 5, frame ${frame}, 12:00:05 PM`));
+  if (frame === 5) has(seen("time")[2], "A frame opened at 12:00:05");
 });
 
 test("what a frame does outside the window is noted", () => {
