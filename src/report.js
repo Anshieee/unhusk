@@ -84,7 +84,7 @@ ${item("Original", `Electron ${esc(check.recorded.electron)}, Chromium ${esc(che
 ${check.errors.length ? item("The original threw", check.errors.map(esc).join("<br>")) : ""}
 ${item("Window", `${check.window.width} × ${check.window.height} at ${check.window.scale}×, on a fake clock`)}
 ${check.hosts?.length ? item("Went online", check.hosts.map(esc).join(", ")) : ""}
-${item("A screen differs when", `its words differ, more than ${check.limits.pixels}% of its pixels differ, or more than ${check.limits.block}% of any 12 pt square does, or a straight line of ${check.limits.line} pt or a solid spot of ${check.limits.spot} × ${check.limits.spot} pt does${check.loosened.length ? ". <strong>These limits were loosened for this port.</strong>" : ""}`)}
+${item("A screen differs when", `its words differ, more than ${check.limits.pixels}% of its pixels differ, or more than ${check.limits.block}% of any 12 pt square does, or a straight line of ${check.limits.line} pt or a solid spot of ${check.limits.spot} × ${check.limits.spot} pt does${check.loosened.some((k) => k !== "scale") ? ". <strong>These limits were loosened for this port.</strong>" : ""}${check.loosened.includes("scale") ? ". <strong>At scale 1 a shift of a full point passes.</strong>" : ""}`)}
 </dl></section>
 </main>
 <script type="application/json" id="data">${JSON.stringify({ looks, first }).replaceAll("<", "\\u003c")}</script>

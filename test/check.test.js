@@ -301,6 +301,16 @@ test("the weight in the report is that of the port as it is now", async () => {
   assert.doesNotMatch(html, /Size on disk/);
 });
 
+test("a recording at scale 1 lets more pass, and that is said", async () => {
+  const p = project();
+  p.edit((x) => (x.window.scale = 1));
+  p.keep();
+  assert.deepEqual((await run(p)).loosened, ["scale"]);
+  const html = fs.readFileSync(report(p.plan()), "utf8");
+  assert.match(html, /<strong>At scale 1 a shift of a full point passes\.<\/strong>/);
+  assert.doesNotMatch(html, /limits were loosened/);
+});
+
 test("looser limits do not need a new recording", async () => {
   const p = project();
   p.edit((x) => (x.limits = { pixels: 100, block: 100, line: 1000, spot: 1000 }));

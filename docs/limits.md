@@ -17,7 +17,7 @@ A green check means: on the screens you recorded, the port shows the same words 
 
 **It forgives small things.** These pass:
 
-- a shift of one pixel. That is half a point at `"scale": 2`, which `init` writes, and a full point at scale 1. Use 2
+- a shift of one pixel. That is half a point at `"scale": 2`, which `init` writes, and a full point at scale 1, which `check` and the report then say. Use 2
 - a flat colour that is off by up to 8 of 255 steps, and up to 32 next to a strong edge, such as inside small text
 - a mark thinner than 2 points that covers less than 12% of a 12 pt square: a strike-through on small text, a hairline shorter than 16 points, a control smaller than 16 points that sits one point off, or a round one of any usual size
 - square corners where the original has round ones, up to a radius of about 10 points on a thin border and 6 on a filled box

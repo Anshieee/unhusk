@@ -61,7 +61,8 @@ export async function main(argv) {
           for (const [said, looks] of Map.groupBy(r.looks.filter((l) => l.size), (l) => misfit(r.window, l.size))) log(`\n${looks.length < r.looks.length ? looks.map((l) => l.id).join(", ") : "In every look"}: ${said}.`);
           const n = (s) => r.looks.filter((l) => l.state === s).length;
           log(`\n${bold(r.verdict === "same" ? "No unexpected difference" : `${n("different")} different`)}, ${n("same")} the same, ${n("accepted")} accepted.`);
-          if (r.loosened.length) log(yellow(`Looser than usual: ${r.loosened.map((k) => `${k} ${r.limits[k]}${LENGTHS.includes(k) ? " pt" : "%"}`).join(", ")}. The report says so too.`));
+          const loose = (k) => (k === "scale" ? "scale 1, at which a shift of a full point passes" : `${k} ${r.limits[k]}${LENGTHS.includes(k) ? " pt" : "%"}`);
+          if (r.loosened.length) log(yellow(`Looser than usual: ${r.loosened.map(loose).join(", ")}. The report says so too.`));
           for (const l of r.looks.filter((x) => x.state === "accepted")) log(dim(`accepted ${l.id}: ${l.reason}`));
           if (r.missing) log(yellow(`There is no ${r.missing}, so unhusk cannot tell whether the Electron app changed since it was recorded.`));
           if (r.recorded.platform !== r.platform) log(yellow(`Recorded on ${r.recorded.platform}, checked on ${r.platform}. Fonts differ between systems, so record here if text is off.`));
