@@ -121,6 +121,14 @@ test("what lies in the app's folder but is not the app's is not weighed as the a
   assert.deepEqual([sides.electron.bytes, sides.port.bytes], [2 + 1000 + 200, 4000]);
 });
 
+test("a Node that is too old is named, and not a mistake in unhusk", () => {
+  const as = (version) => unhusk("--version", { env: { ...process.env, NODE_OPTIONS: `--import=data:text/javascript,Object.defineProperty(process.versions,%22node%22,{value:%22${version}%22})` } });
+  for (const old of ["22.12.0", "20.17.0", "9.11.2"]) assert.deepEqual(as(old), { code: 2, said: `unhusk needs Node 22.13 or later, and this is ${old}.\n` });
+  for (const fine of ["22.13.0", "23.0.0", "100.1.0"]) assert.equal(as(fine).code, 0, fine);
+  // npm warns by this number, and installs unhusk all the same.
+  assert.equal(JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../package.json"), "utf8")).engines.node, ">=22.13");
+});
+
 test("a mistake is told without a stack, and one of unhusk itself with it", () => {
   const broken = unhusk("scan", folder("broken", { "package.json": "{" }));
   assert.equal(broken.code, 2);
