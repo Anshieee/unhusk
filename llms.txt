@@ -1,0 +1,10 @@
+# unhusk
+
+> Command line tool. Records an Electron app (screens, words, styles, side effects) on a fake clock, then runs the same steps on its native Rune port and shows every difference. Also compares size, memory and launch time. It does not translate code. MIT, Node 22.13 or later, no dependencies. Unofficial: not affiliated with Electron, the OpenJS Foundation, Rune or Anomaly.
+
+- [README](README.md): what it is, how to start
+- [Skill for coding agents](skills/unhusk/SKILL.md): the order of work when porting an app
+- [How it works](docs/how-it-works.md): recording, comparing, the exact limits
+- [What a green check does not mean](docs/limits.md)
+- [Example: Pomolectron](examples/pomolectron): a real menu bar app and its port
+- [Example: Notes](examples/notes): the smallest complete example
