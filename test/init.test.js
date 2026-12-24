@@ -25,13 +25,13 @@ function project(name, app, old) {
 describe("init", { concurrency: 3 }, () => {
 test("the window's own size and what can be clicked at that size are written down", async () => {
   const p = project("first", "narrow");
-  assert.match(await p.init(), /480×320 window with 3 things.*"click search"/s);
+  assert.match(await p.init(), /a window of 480×320 with 3 things.*"click search"/s);
   const { window, targets, app } = p.read();
   assert.deepEqual({ window, targets, app }, { window: { width: 480, height: 320, scale: 2 }, targets: { menu: "#menu", search: "#search", "ileri-çık": "html > body > button:nth-of-type(3)" }, app: "app" });
 });
 
 test("what a person wrote stays, and nothing is lost when the app does not open", async () => {
-  const mine = { clock: "2030-01-01T00:00:00Z", window: { scale: 1 }, targets: { find: { electron: "#search", port: "search" } }, flows: { look: ["click find"] } };
+  const mine = { clock: "2030-01-01T00:00:00Z", window: { width: 900, height: 700, scale: 1 }, targets: { find: { electron: "#search", port: "search" } }, flows: { look: ["click find"] } };
   const p = project("again", "narrow", mine), before = fs.readFileSync(p.file, "utf8");
   await assert.rejects(p.init(), /already there\. With --force/);
   fs.renameSync(path.join(p.dir, "app/main.js"), path.join(p.dir, "app/kept.js"));
@@ -40,7 +40,7 @@ test("what a person wrote stays, and nothing is lost when the app does not open"
   await assert.rejects(p.init(true), /^Error: the app did not open: .*no licence/s);
   assert.equal(fs.readFileSync(p.file, "utf8"), before);
   fs.renameSync(path.join(p.dir, "app/kept.js"), path.join(p.dir, "app/main.js"));
-  await p.init(true);
+  assert.match(await p.init(true), /a window of 480×320, where it said 900×700 before, with 3 things/);
   const now = p.read();
   assert.deepEqual([now.clock, now.flows, now.window], [mine.clock, mine.flows, { width: 480, height: 320, scale: 1 }]);
   assert.deepEqual(Object.keys(now.targets), ["find", "menu", "ileri-çık"]);
