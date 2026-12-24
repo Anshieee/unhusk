@@ -12,6 +12,7 @@ ipcMain.handle("notes:write", async (_e, notes) => {
 });
 ipcMain.handle("notes:help", () => shell.openExternal("https://www.electronjs.org"));
 
-await app.whenReady();
-const win = new BrowserWindow({ width: 360, height: 420, useContentSize: true, webPreferences: { preload: path.join(import.meta.dirname, "preload.cjs") } });
-win.loadFile("index.html");
+app.whenReady().then(() => {
+  const win = new BrowserWindow({ width: 360, height: 420, useContentSize: true, webPreferences: { preload: path.join(import.meta.dirname, "preload.cjs") } });
+  win.loadFile("index.html");
+});

@@ -1,14 +1,14 @@
 {
  "version": 2,
  "plan": "f5a2e01d5de54ec0e5d22151d70b04dc3072a40773fd42f61ced46ccb94a3727",
- "app": "7a9096012fdaf1283616f93b2702564c002630c0426a0e67aa8f0a738821b68f",
+ "app": "7ef3fbcb89d266fd48d34f9caea59d042e108f44dd7b7278650b5d9fef7d5bff",
  "versions": {
   "electron": "45.8.2",
   "chrome": "156.0.8078.159"
  },
  "hosts": [],
  "errors": [],
- "functions": 18,
+ "functions": 19,
  "unreached": [],
  "minified": [],
  "elsewhere": [],
