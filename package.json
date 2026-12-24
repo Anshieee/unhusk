@@ -18,6 +18,7 @@
     "node": ">=22.13"
   },
   "scripts": {
+    "pretest": "node -e \"require('electron')\"",
     "test": "node --test test/*.test.js"
   },
   "keywords": [
