@@ -199,7 +199,7 @@ export class Page {
 
   /**
    * Asks the page's clock for something, and then the clocks of its frames. Says what time it is on
-   * the page's, or nothing when the page went away.
+   * the page's, or nothing when the page went away. A page that waits by reading its clock is ahead.
    */
   async clock(call, inFrames = () => call) {
     let time;
@@ -209,6 +209,7 @@ export class Page {
       if (GONE.test(e.message)) return;
       throw e;
     }
+    now = Math.max(now, time);
     for (const id of [...this.frames]) await this.js(`globalThis.__unhusk?.${inFrames(time)}`, id).catch(() => {});
     return time;
   }
@@ -263,7 +264,6 @@ export class Page {
       there ||= (await this.clock(`start(${now})`)) !== undefined;
       const to = Math.min(end, Math.ceil(now + step));
       const at = there ? await this.clock(`advance(${to}, ${every}, ${pace})`, (time) => `advance(${time}, ${every})`) : undefined;
-      if (at > now) now = at;
       if (at >= to) continue;
       // The page is being left, or is gone already.
       there = false;

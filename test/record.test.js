@@ -207,7 +207,7 @@ test("an event is as old as the clock says", () => {
 
 test("a page that waits by reading the clock gets on, and hears of its own errors", () => {
   const [, busy, fail] = seen("busy", "clock");
-  has(busy, "Done", "All good");
+  has(busy, "Done for 500", "All good");
   has(fail, "Went wrong: Uncaught Error: in a timer");
   assert.ok(fail.errors.some((e) => e.startsWith("Error: in a timer")), fail.errors.join());
 });

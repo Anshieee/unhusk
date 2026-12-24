@@ -61,7 +61,11 @@ async function start() {
   say("steps", `100 steps in ${Date.now() - began}`);
 }
 $("leave").onclick = () => setTimeout(() => (location.href = "home.html"), 2000);
-$("busy").onclick = () => { for (const end = Date.now() + 50; Date.now() < end; ); say("done", "Done"); };
+$("busy").onclick = () => {
+  for (const end = Date.now() + 50; Date.now() < end; );
+  const done = Date.now();
+  setTimeout(() => say("done", `Done for ${Date.now() - done}`), 500);
+};
 // A "debugger" that someone left in the code would hold the page for good.
 $("fail").onclick = () => setTimeout(() => { debugger; throw new Error("in a timer"); }, 100);
 
