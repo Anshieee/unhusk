@@ -63,6 +63,10 @@ before(async () => {
     return runApp(plan, { patience: 6, steps: plan.flows[0].steps, shots: plan.dir, out }).then(() => words(JSON.parse(fs.readFileSync(out, "utf8"))[0]), (e) => e.message);
   });
   stopped = interrupted();
+  const large = placed("narrow", { flows: { a: [] } }, "large");
+  fs.writeFileSync(path.join(root, "large/app/many.js"), Array.from({ length: 5000 }, (_, i) => `function many${i}() {}`).join("\n"));
+  fs.appendFileSync(path.join(root, "large/app/index.html"), '<script src="many.js"></script>');
+  const many = record(loadPlan(large), () => {});
   const tray = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", flows: { start: ["wait 1s"] } });
   await recorded("app", {
     window: { width: 300, height: 480 },
@@ -72,7 +76,7 @@ before(async () => {
       reach: ["click reach"], throws: ["click throw"], long: ["wait 1h"], save: ["wait 1s", "click save"], time: ["wait 5s", "click time"], next: ["wait 10s", "click next", "wait 3s"], soon: ["click soon", "wait 5s"], never: ["click never"],
     },
   });
-  await Promise.all([tray, clock]);
+  await Promise.all([tray, clock, many]);
   lock = JSON.parse(fs.readFileSync(path.join(dir, "recording/lock.json"), "utf8"));
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -228,6 +232,11 @@ test("the functions of a page with an address of its own are listed", () => {
   const { unreached, elsewhere } = JSON.parse(fs.readFileSync(path.join(root, "clock/recording/lock.json"), "utf8"));
   assert.ok(unreached.includes("home.js:5 neverCalled"), unreached.join("\n"));
   assert.deepEqual(elsewhere, []);
+});
+
+test("an app may have more functions than fit into a pipe", () => {
+  const { functions, unreached } = JSON.parse(fs.readFileSync(path.join(root, "large/recording/lock.json"), "utf8"));
+  assert.ok(functions > 5000 && unreached.includes("many.js:5000 many4999"), `${functions} functions`);
 });
 
 test("the same steps give the same recording", () => {

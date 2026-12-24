@@ -54,7 +54,7 @@ export function runApp(plan, extra, signal) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-"));
   /** `patience` is in seconds: how long the app may take to open its window. */
   const job = {
-    app: plan.app, page: plan.page, profile: path.join(tmp, "profile"), clock: plan.clock, timezone: plan.timezone, locale: plan.locale, dark: plan.dark,
+    app: plan.app, page: plan.page, profile: path.join(tmp, "profile"), result: path.join(tmp, "result.json"), clock: plan.clock, timezone: plan.timezone, locale: plan.locale, dark: plan.dark,
     width: plan.window.width, height: plan.window.height, scale: plan.window.scale, window: plan.window.match,
     patience: 10, timeout: 60000 + 15000 * (extra.steps?.length ?? 0), steps: [], ...extra,
   };
@@ -83,15 +83,15 @@ export function runApp(plan, extra, signal) {
     let out = "", err = "", broken, stuck = false;
     // The recorder ends by itself when it takes too long. This is for an app that does not let it.
     const longest = job.timeout * 1.1, limit = setTimeout(() => ((stuck = true), kill()), longest);
-    p.stdout.on("data", (d) => (out += d));
+    p.stdout.on("data", (d) => (out = (out + d).slice(-4000)));
     p.stderr.on("data", (d) => (err = (err + d).slice(-4000)));
     p.on("error", (e) => (broken = e));
     p.on("exit", kill);
     p.on("close", (code) => {
       clearTimeout(limit);
       signal?.removeEventListener("abort", kill);
+      const said = fs.existsSync(job.result) && readJson(job.result);
       clean();
-      const said = out.split("\n").filter((l) => l.startsWith("unhusk {")).map((l) => JSON.parse(l.slice(7))).at(-1);
       if (said?.done) return resolve(said);
       if (said?.error) return reject(new Problem(said.error));
       if (broken) return reject(new Problem(program === "xvfb-run" ? `Electron ${major(electron)} needs xvfb to run unseen on Linux. Install it (on Ubuntu: sudo apt install xvfb), or use Electron 43 or newer` : `could not start ${electron}: ${broken.message}`));

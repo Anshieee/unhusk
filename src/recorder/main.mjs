@@ -24,8 +24,9 @@ let over = false;
 const quit = (code, m) => {
   if (over) return;
   over = true;
-  // The app may have written something without ending its line.
-  process.stdout.write(`\nunhusk ${JSON.stringify(m)}\n`);
+  // Into a file: of what is printed, only the first 64 KB get out before the app has ended.
+  fs.writeFileSync(`${job.result}.part`, JSON.stringify(m));
+  fs.renameSync(`${job.result}.part`, job.result);
   exit(code);
 };
 const threw = (e) => void seen.thrown.push(`main process: ${e?.stack ?? e}`);
