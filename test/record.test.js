@@ -46,10 +46,18 @@ test("text is read as a person sees it", () => {
   for (const x of ["Hidden", "Clear"]) assert.ok(!t.includes(x), x);
 });
 
+test("words the browser adds are read", () => {
+  const t = words(seen("keys")[0]);
+  for (const x of ["Izmir", "Submit", "03/05/2024", "02:30 PM", "March 2024", "03/05/2024, 02:30 PM"]) assert.ok(t.includes(x), `${x} is not in ${t.join("|")}`);
+  assert.ok(t.join(" ").includes("New row of two"), t.join("|"));
+  for (const x of ["Ankara", "spoken"]) assert.ok(!t.join(" ").includes(x), x);
+});
+
 test("text scrolled or cut out of sight is not read", () => {
   const t = words(seen("keys")[0]);
   for (const x of ["In sight", "Also in sight", "On top"]) assert.ok(t.includes(x), `${x} is not in ${t.join("|")}`);
-  for (const x of ["Below the edge", "For screen readers"]) assert.ok(!t.includes(x), x);
+  // The last one is an icon: its font draws a house for the word.
+  for (const x of ["Below the edge", "For screen readers", "home"]) assert.ok(!t.includes(x), x);
 });
 
 test("a slow answer from the main process is waited for", () => assert.ok(words(seen("slow-answer")[1]).includes("Answered")));

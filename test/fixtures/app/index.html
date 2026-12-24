@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <style>
   body { font: 14px Helvetica; margin: 12px } p { margin: 4px 0 }
+  .tag::before { content: "New " } .tag::after { content: attr(data-more) / "spoken" }
   .list { height: 40px; overflow: hidden } .list p { height: 20px; margin: 0 }
   .quiet { position: absolute; width: 1px; height: 1px; overflow: hidden }
   [popover] { inset: auto 0 0 auto }
@@ -13,8 +14,12 @@
 <div lang="tr" style="text-transform: uppercase">izin</div>
 <div style="opacity: 0">Clear</div>
 <x-card><span>Slotted</span></x-card>
+<select><option>Ankara</option><option selected>Izmir</option></select> <input type="submit">
+<input type="date" value="2024-03-05"> <input type="time" value="14:30">
+<input type="month" value="2024-03"> <input type="datetime-local" value="2024-03-05T14:30">
+<div class="tag" data-more=" of two">row</div>
 <div class="list"><p>In sight</p><p>Also in sight</p><p>Below the edge</p><div id="tip" popover>On top</div></div>
-<span class="quiet">For screen readers</span>
+<span class="quiet">For screen readers</span> <span style="font-family: 'Material Icons'">home</span>
 <script>
   const keys = [], $ = (id) => document.getElementById(id);
   $("field").addEventListener("keydown", (e) => { keys.push(e.code); $("keys").textContent = keys.join(" "); });

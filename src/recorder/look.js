@@ -12,6 +12,8 @@
   };
   /** An element without a box of its own, like a slot, still shows its children. */
   const drawnAtAll = (e, c) => c.display === "contents" || e.checkVisibility({ opacityProperty: true, checkOpacity: true });
+  /** In such a font the word "home" or a plus sign is a picture. Its pixels are compared, not the word. */
+  const icons = (c) => /icons?\b|symbols\b|awesome/i.test(c.fontFamily.split(",")[0]);
   /** Open dialogs and popovers are drawn above everything, and nothing around them cuts them. */
   const TOP = [":modal", ":popover-open"].filter((s) => CSS.supports(`selector(${s})`)).join();
   const cased = (t, e, how) => {
@@ -29,6 +31,28 @@
   };
   /** Child nodes as they are drawn: through open shadow roots and slots. */
   const drawn = (e) => (e.shadowRoot ? e.shadowRoot.childNodes : e.tagName === "SLOT" && e.assignedNodes().length ? e.assignedNodes() : e.childNodes);
+  /** Text a stylesheet puts before or after an element. Counters are not read. */
+  const added = (e, where) => {
+    const c = getComputedStyle(e, where);
+    if (/^(none|normal)$/.test(c.content) || c.display === "none" || c.visibility !== "visible" || c.opacity === "0" || icons(c)) return;
+    let said = "";
+    for (const part of c.content.match(/"(?:[^"\\]|\\.)*"|[^"\s]+/g)) {
+      if (part === "/") break; // What follows is for screen readers.
+      if (part[0] !== '"') return;
+      said += part.slice(1, -1).replace(/\\(.)/g, "$1");
+    }
+    // It has no box of its own that a script could ask for. Placed freely, it may be anywhere.
+    if (clean(said)) text.push({ text: cased(clean(said), e, c.textTransform), rect: /absolute|fixed/.test(c.position) ? undefined : box(e.getBoundingClientRect()) });
+  };
+  /** Words a control shows that are not text in the page. */
+  const label = (e) => {
+    if (e.tagName === "SELECT") return e.multiple || e.size > 1 ? "" : (e.selectedOptions[0]?.label ?? "");
+    if (/^(password|checkbox|radio|range|color|file|image|hidden|week)$/.test(e.type)) return "";
+    if (/^(submit|reset)$/.test(e.type) && !e.hasAttribute("value")) return e.type === "submit" ? "Submit" : "Reset";
+    const day = { year: "numeric", month: "2-digit", day: "2-digit" }, hour = { hour: "2-digit", minute: "2-digit", second: /:\d+:/.test(e.value) ? "2-digit" : undefined };
+    const how = e.value && { date: day, time: hour, "datetime-local": { ...day, ...hour }, month: { year: "numeric", month: "long" } }[e.type];
+    return how ? new Intl.DateTimeFormat(undefined, { ...how, timeZone: "UTC" }).format(e.valueAsDate ?? Date.parse(`${e.value}Z`)) : e.value;
+  };
   const text = [];
   const elements = [];
   const all = [0, 0, W, H];
@@ -49,11 +73,7 @@
       const bg = c.backgroundColor !== "rgba(0, 0, 0, 0)" || c.backgroundImage !== "none";
       const icon = ["::before", "::after"].some((p) => !["none", "normal", '""'].includes(getComputedStyle(e, p).content));
       const paints = bg || edges.some((x) => x[0]) || icon || /^(img|svg|canvas|video|input|textarea|select|progress)$/i.test(e.tagName);
-      const field = /^(input|textarea)$/i.test(e.tagName) && !/^(checkbox|radio|range|color|file)$/.test(e.type);
-      if (field) {
-        const v = clean(e.type === "password" ? "" : e.value || "");
-        if (v) text.push({ text: v, rect: box(r) });
-      }
+      if (/^(input|textarea|select)$/i.test(e.tagName) && clean(label(e))) text.push({ text: clean(label(e)), rect: box(r) });
       const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
       if (paints || own || e.onclick || c.cursor === "pointer")
         elements.push({
@@ -70,9 +90,10 @@
     const flow = across || down ? cut(mine, across ? r.left : -Infinity, down ? r.top : -Infinity, across ? r.right : Infinity, down ? r.bottom : Infinity) : mine;
     const holds = ["transform", "translate", "rotate", "scale", "filter", "backdropFilter", "perspective"].some((k) => (c[k] ?? "none") !== "none") || /layout|paint|strict|content/.test(c.contain) || /transform|filter|perspective/.test(c.willChange);
     const next = { flow, absolute: holds || c.position !== "static" ? flow : area.absolute, fixed: holds ? flow : area.fixed };
+    if (here) added(e, "::before");
     for (const n of drawn(e)) {
       if (n.nodeType === 1) walk(n, next);
-      else if (shown && n.nodeType === 3 && clean(n.textContent)) {
+      else if (shown && n.nodeType === 3 && clean(n.textContent) && !icons(c)) {
         const g = document.createRange();
         g.selectNodeContents(n);
         const q = g.getBoundingClientRect();
@@ -80,6 +101,7 @@
         text.push({ text: cased(clean(n.textContent), n.parentElement ?? e, c.textTransform), rect: box(q) });
       }
     }
+    if (here) added(e, "::after");
   };
   walk(document.body, { flow: all, absolute: all, fixed: all });
   return { title: document.title, size: [W, H], text, elements };

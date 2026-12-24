@@ -8,8 +8,7 @@ A green check means: on the screens you recorded, the port shows the same words 
 
 - the tray icon, menus, global shortcuts, window moving, resizing and focus
 - the blinking caret
-- the words of placeholders. Their pixels are compared
-- text inside frames, `<canvas>` and closed shadow roots. Their pixels are compared
+- some words, of which only the pixels are compared: placeholders, the numbers of a list, CSS counters, the file name in a file input, icon fonts, and text inside frames, `<canvas>` and closed shadow roots
 - whether a link, a dialog, a sound or a notification really happens in the port. It tells you that the original did it, so that you can try it
 - animations while they move
 - screen readers, keyboard-only use, high contrast
