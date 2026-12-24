@@ -17,7 +17,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-test-"));
 const dir = path.join(root, "app");
 const seen = (flow, of = "app") => JSON.parse(fs.readFileSync(path.join(root, of, "recording", flow, "seen.json"), "utf8"));
 const words = (look) => look.text.map((t) => t.text);
-let lock, hung, stopped, opened, port;
+let lock, hung, stopped, opened, port, waits;
 
 /** Puts one of the apps in fixtures/ into a folder of its own. */
 function placed(name, plan, as = name) {
@@ -66,6 +66,9 @@ before(async () => {
     return runApp(plan, { patience: match === "Nothing" ? 5 : 20, steps: plan.flows[0].steps, shots: plan.dir, out }).then(({ moves }) => ({ moves, looks: JSON.parse(fs.readFileSync(out, "utf8")).map(words) }), (e) => e.message);
   });
   stopped = interrupted();
+  const early = placed("tray", { flows: { a: [] } }, "early");
+  fs.writeFileSync(path.join(root, "early/app/main.js"), 'import { app } from "electron";\nawait app.whenReady();');
+  waits = runApp(loadPlan(early), { patience: 3 }).catch((e) => e.message);
   const large = placed("narrow", { flows: { a: [] } }, "large");
   fs.writeFileSync(path.join(root, "large/app/many.js"), Array.from({ length: 5000 }, (_, i) => `function many${i}() {}`).join("\n"));
   fs.appendFileSync(path.join(root, "large/app/index.html"), '<script src="many.js"></script>');
@@ -97,6 +100,8 @@ before(async () => {
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 test("a menu bar app opens its window, no window shows, and its main process is in the same place", () => assert.deepEqual(words(seen("start", "tray")[0]), ["kept hidden in Asia/Tokyo", "Far"]));
+
+test("an app that Electron itself would never open is told why", async () => assert.match(await waits, /^the app's main file had not loaded after 3 s.*"await app\.whenReady\(\)" at its top level waits for ever/));
 
 test("on a page that is zoomed in, things are where a person sees and clicks them", () => {
   const { size, zoom, elements, text } = seen("start", "tray")[2];

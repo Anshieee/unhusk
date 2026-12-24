@@ -213,7 +213,9 @@ if (job.page) {
   } catch (e) {
     if (e.code !== "ERR_REQUIRE_ESM" && e.code !== "ERR_REQUIRE_ASYNC_MODULE") throw e;
     // Electron is not ready until this file ends, just as it waits for the app's own when nobody records.
+    const stuck = setTimeout(() => quit(1, { error: `the app's main file had not loaded after ${job.patience} s, and Electron opens nothing before that. "await app.whenReady()" at its top level waits for ever, also without unhusk. Write app.whenReady().then(() => { … }) instead` }), job.patience * 1000);
     await import(pathToFileURL(main)).catch((e) => quit(1, { error: `the app's main process threw: ${e.stack}` }));
+    clearTimeout(stuck);
   }
 }
 app.whenReady().then(run).catch((e) => quit(1, { error: e.message }));
