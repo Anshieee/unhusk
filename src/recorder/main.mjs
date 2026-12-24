@@ -22,12 +22,16 @@ let doing = "the start";
 let over = false;
 /** Says how it ended, once: what is interrupted by the end fails too. */
 const quit = (code, m) => {
-  if (!over) process.stdout.write(`unhusk ${JSON.stringify(m)}\n`);
+  if (over) return;
   over = true;
+  // The app may have written something without ending its line.
+  process.stdout.write(`\nunhusk ${JSON.stringify(m)}\n`);
   exit(code);
 };
-process.on("uncaughtException", (e) => quit(1, { error: `the app's main process threw: ${e.stack}` }));
-process.on("unhandledRejection", (e) => seen.thrown.push(`main process: ${e?.stack ?? e}`));
+const threw = (e) => void seen.thrown.push(`main process: ${e?.stack ?? e}`);
+process.on("uncaughtException", (e) => (process.listenerCount("uncaughtException") > ours ? threw(e) : quit(1, { error: `the app's main process threw: ${e?.stack ?? e}` })));
+const ours = process.listenerCount("uncaughtException"); // An app that listens itself goes on.
+process.on("unhandledRejection", threw);
 
 hold(quit);
 prepareAll(job);

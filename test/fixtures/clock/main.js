@@ -3,6 +3,8 @@ const { app, BrowserWindow, clipboard, ipcMain, protocol, session } = require("e
 const fs = require("node:fs");
 const path = require("node:path");
 
+process.on("uncaughtException", (e) => console.error("handled:", e.message));
+setTimeout(() => { throw new Error("handled by the app"); }, 300);
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 const type = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json" };
 

@@ -171,6 +171,8 @@ test("a page that waits by reading the clock gets on, and hears of its own error
   assert.ok(fail.errors.some((e) => e.startsWith("Error: in a timer")), fail.errors.join());
 });
 
+test("an app that handles its errors goes on, and so does the recording", () => assert.ok(seen("busy", "clock")[0].errors.some((e) => e.includes("handled by the app"))));
+
 test("a date from elsewhere is a date", () => has(seen("reach", "clock")[1], "dates are dates"));
 
 const held = (kind) => seen("reach", "clock")[1].effects.filter((e) => e.kind === kind).map((e) => e.message ?? e.path).sort();
