@@ -15,11 +15,11 @@ unhusk runs the original once, writes down what it showed, and then holds the po
 - **The profile is empty.** Each flow starts from a first launch, with its own home folder.
 - **Errors are kept.** What the app throws while it is recorded, in a page or in the main process, is printed and stored.
 
-After every step it stores a screenshot, the visible words with their positions, and the computed styles of everything painted (`seen.json`). The styles are not compared. They are there for whoever writes the port: exact colours, sizes and fonts, without guessing from a picture.
+After every step it stores a screenshot, the visible words with their positions, and the computed styles of everything painted, with the placeholders of empty fields (`seen.json`). The styles are not compared. They are there for whoever writes the port: exact colours, sizes and fonts, without guessing from a picture.
 
 V8's coverage shows which of the app's functions no flow ran. That list is the best hint for the next flow to write.
 
-`lock.json` holds a hash of every recorded file, of the plan and of the app. Built files count too; `node_modules` does not. If any of them changes, `check` refuses to go on.
+`lock.json` holds a hash of every recorded file, of the app, and of what `unhusk.json` says about the recording: the window, the clock, the targets and the flows. All files of the app count, also built ones, linked files, and linked folders that lie next to the app. `node_modules` and what Cargo builds do not. If anything changes, `check` refuses to go on. An app whose code changes while it is recorded is not recorded.
 
 ## Checking
 
@@ -43,7 +43,9 @@ A pixel differs when its colour is outside everything the other picture has with
 
 The limits are in `unhusk.json` under `limits` (`pixels`, `block`, `line`, `spot`). `check` and the report say so when they are looser than usual.
 
-The result is tied to the recording, the port's binary, the limits and the acceptances. If one of them changed since, `report` and `accept` refuse it. A port that is built again while it is checked gives no result.
+The result is tied to the recording, the port's binary, the limits and the acceptances it used. If one of them changed since, `report` and `accept` refuse it. A port that is built again while it is checked gives no result.
+
+Results are kept in `results/`, which unhusk also keeps out of git. A folder of that name with other files in it is left alone, and so is a `recording/` with files that `record` did not write.
 
 ## Accepting
 
@@ -52,3 +54,5 @@ Some differences are right: a bug you did not copy, a font you replaced. `unhusk
 ## Measuring
 
 `unhusk measure` opens both apps in turn, ten times each, and swaps the order every time. On macOS it takes the time until the first window is on screen, and memory as Activity Monitor counts it, over all processes. On Linux it takes memory only. Every run is kept in `measure.json`, along with how busy the machine was.
+
+The size of the original is its Electron, its own files and the packages in `dependencies` with what those need. `devDependencies` do not ship, so they do not count.
