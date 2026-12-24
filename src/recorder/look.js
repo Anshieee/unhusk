@@ -23,11 +23,14 @@
       return "en"; // As in lang="en_US", which is a mistake that browsers forgive.
     }
   };
-  const cased = (t, e, how) => {
-    const lang = language(e);
-    if (how === "uppercase") return t.toLocaleUpperCase(lang);
-    if (how === "lowercase") return t.toLocaleLowerCase(lang);
-    return how === "capitalize" ? t.replace(/(^|\s)(\S)/g, (_, a, b) => a + b.toLocaleUpperCase(lang)) : t;
+  /** A text as `text-transform` shows it. `before` is the character in front of it. */
+  const cased = (t, e, how, before = " ") => {
+    if (how === "uppercase") return t.toLocaleUpperCase(language(e));
+    if (how === "lowercase") return t.toLocaleLowerCase(language(e));
+    if (how !== "capitalize") return t;
+    // Chromium does this the same way in every language, so a Turkish i becomes I. A letter that would become two stays.
+    const up = (s) => (s.toUpperCase().length === s.length ? s.toUpperCase() : s);
+    return [...new Intl.Segmenter(undefined, { granularity: "word" }).segment(before + t)].map(({ segment: [first, ...more] }) => up(first) + more.join("")).join("").slice(before.length);
   };
   const path = (e) => {
     if (e.id) return "#" + CSS.escape(e.id);
@@ -62,6 +65,8 @@
   };
   const text = [];
   const elements = [];
+  /** The character in front of the next text. In <b>3</b>items it tells that "items" is not a word of its own. */
+  let before = " ";
   const all = [0, 0, W, H];
   /**
    * `area` is what may be seen of an element by where it is placed: in the flow, `absolute` or
@@ -70,6 +75,8 @@
   const walk = (e, area) => {
     const c = getComputedStyle(e);
     if (!drawnAtAll(e, c)) return;
+    const apart = !/^(inline|contents)$/.test(c.display) || /^(br|img|svg|canvas|video|iframe)$/i.test(e.tagName);
+    if (apart) before = " ";
     // Something hidden may hold something visible.
     const shown = c.visibility === "visible";
     const r = e.getBoundingClientRect();
@@ -102,15 +109,17 @@
     const shut = c.contentVisibility === "hidden" || (e.tagName === "DETAILS" && !e.open);
     for (const n of drawn(e)) {
       if (n.nodeType === 1) walk(n, next);
-      else if (shown && !shut && n.nodeType === 3 && clean(n.textContent) && !icons(c)) {
-        const g = document.createRange();
-        g.selectNodeContents(n);
-        const q = g.getBoundingClientRect();
-        if (!inside(q, flow)) continue;
-        text.push({ text: cased(clean(n.textContent), n.parentElement ?? e, c.textTransform), rect: box(q) });
-      }
+      if (n.nodeType !== 3 || !n.data) continue;
+      const ahead = /^\s/.test(n.data) ? " " : before;
+      before = n.data.at(-1);
+      if (!shown || shut || !clean(n.data) || icons(c)) continue;
+      const g = document.createRange();
+      g.selectNodeContents(n);
+      const q = g.getBoundingClientRect();
+      if (inside(q, flow)) text.push({ text: cased(clean(n.data), n.parentElement ?? e, c.textTransform, ahead), rect: box(q) });
     }
     if (here) added(e, "::after");
+    if (apart) before = " ";
   };
   walk(document.body, { flow: all, absolute: all, fixed: all });
   return { title: document.title, size: [W, H], text, elements };

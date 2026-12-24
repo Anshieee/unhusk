@@ -97,6 +97,11 @@ test("text is read as a person sees it", () => {
   for (const x of ["Hidden", "Clear", "Folded", "away", "Skipped"]) assert.ok(!t.includes(x), x);
 });
 
+test("a text in capitals is read with the letters that the browser draws", () => {
+  const t = words(seen("keys")[0]).join("|");
+  assert.ok(t.includes("Istanbul Sign-In (Once) File.Txt Don't|F|ou|nd|3|items"), t);
+});
+
 test("words the browser adds are read", () => {
   const t = words(seen("keys")[0]);
   for (const x of ["Izmir", "Submit", "03/05/2024", "02:30 PM", "March 2024", "03/05/2024, 02:30 PM"]) assert.ok(t.includes(x), `${x} is not in ${t.join("|")}`);
