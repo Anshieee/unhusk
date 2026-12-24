@@ -255,8 +255,9 @@
     }
   };
   const paint = async () => {
-    // What waits for the end of an animation hears of it with a real frame.
-    if (animate()) await Promise.race([new Promise((r) => real.frame(r)), nap(100)]);
+    // What waits for the end of an animation hears of it with a real frame. A busy computer takes its
+    // time for one, and a frame that is not on the page never gets any.
+    if (animate()) await Promise.race([new Promise((r) => real.frame(r)), nap(1000)]);
     tell("frame");
     await draw(hop);
     await hop();
