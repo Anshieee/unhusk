@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { asPlan, slug } from "./plan.js";
 import { findElectron, ready, runApp } from "./record.js";
-import { Problem, bold, readJson, writeJson } from "./util.js";
+import { Problem, bold, readJson, writeJson, yellow } from "./util.js";
 
 const name = (e) => [...slug([e.id, e.label, e.tag].find((s) => /[\p{L}\p{N}]/u.test(s)))].slice(0, 32).join("");
 
@@ -43,6 +43,7 @@ export async function init(dir, app, force, log) {
   }
   writeJson(file, plan);
   log(`Wrote ${bold("unhusk.json")}: a ${plan.window.width}×${plan.window.height} window with ${seen.done.length} things to click or type in.`);
+  if (!seen.done.length) log(yellow(`Nothing in ${seen.address} can be clicked. If that is not the main window, set "window": { "match": … } in unhusk.json to a part of the main window's address, and run init again.`));
   if (Object.values(plan.flows).some((f) => f.length)) return;
   const flow = field ? `"add an item": ["click ${field}", "type Buy milk", "press Enter", "wait 1s"]` : `"press a button": ["click ${first ?? "NAME"}", "wait 1s"]`;
   log(`Now write the flows that matter, for example:\n\n  ${flow}\n\nThen run: unhusk record`);

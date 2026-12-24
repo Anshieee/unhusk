@@ -91,7 +91,7 @@ async function run() {
   if (job.list)
     return quit(0, {
       done: await page.js(`[...document.querySelectorAll("a,button,input,textarea,select,summary,[role=button],[role=tab],[role=checkbox],[role=menuitem],[onclick],[tabindex]")].filter((e) => e.checkVisibility()).map((e) => ({ tag: e.tagName.toLowerCase(), types: e.matches("textarea, input:not([type=button], [type=submit], [type=reset], [type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=image])"), id: e.id, label: (e.getAttribute("aria-label") || e.title || e.innerText || e.placeholder || e.name || "").replace(/[\\uE000-\\uF8FF]/g, "").replace(/\\s+/g, " ").trim(), path: (function p(e) { if (e.id) return "#" + CSS.escape(e.id); const q = e.parentElement; if (!q) return e.tagName.toLowerCase(); const n = [...q.children].filter((c) => c.tagName === e.tagName); return p(q) + " > " + e.tagName.toLowerCase() + (n.length > 1 ? ":nth-of-type(" + (n.indexOf(e) + 1) + ")" : ""); })(e) }))`),
-      size: [width, height],
+      address: name, size: [width, height],
     });
   for (const [i, step] of job.steps.entries()) {
     doing = `step ${i + 1} (${step.raw})`;

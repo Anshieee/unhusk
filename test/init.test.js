@@ -44,4 +44,10 @@ test("what a person wrote stays, and nothing is lost when the app does not open"
   assert.deepEqual(Object.keys(now.targets), ["find", "menu", "ileri-çık"]);
 });
 
+test("a window with nothing in it may be the wrong one, and is named", async () => {
+  const p = project("empty", "narrow");
+  fs.writeFileSync(path.join(p.dir, "app/main.js"), 'const { app, BrowserWindow } = require("electron"); app.whenReady().then(() => new BrowserWindow().loadURL("data:text/html,<p>Starting</p>"));');
+  assert.match(await p.init(), /Nothing in data:text\/html,<p>Starting<\/p> can be clicked.*"match"/s);
+});
+
 });
