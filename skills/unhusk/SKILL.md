@@ -7,6 +7,8 @@ description: Port an Electron app to Rune and check it screen by screen. Use whe
 
 The recording of the original decides what is right. You do not.
 
+unhusk is not on npm yet. Until it is, run `npx github:fatihuzuntas/unhusk` where this says `npx unhusk`.
+
 1. **Look first.** `npx unhusk scan path/to/app`. If it lists APIs that Rune does not have and the app depends on them, tell the person before writing any code. Say how large the job is. The list of messages between page and main process is the work behind the screens: each handler becomes a plain function.
 
    If you only have a packaged app or minified code, [REA](https://github.com/morluto/rea) can map it without running it: `rea analyze-javascript-application path/to/app --detail complete --json`. Only do this with an app the person may take apart. `rea setup` changes the settings of coding agents, so leave it to the person.
