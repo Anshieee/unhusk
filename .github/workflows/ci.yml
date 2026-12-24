@@ -19,11 +19,12 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm test
-  # The oldest Electron that works, which needs xvfb on Linux, and one from before its headless screen.
+  # The oldest Electron that works, which needs xvfb on Linux, one whose Node takes ES modules in
+  # require() without waiting for them, and one from before the headless screen.
   older-electron:
     strategy:
       fail-fast: false
-      matrix: { include: [{ os: ubuntu-latest, electron: 30 }, { os: macos-latest, electron: 30 }, { os: ubuntu-latest, electron: 40 }] }
+      matrix: { include: [{ os: ubuntu-latest, electron: 30 }, { os: macos-latest, electron: 30 }, { os: ubuntu-latest, electron: 34 }, { os: ubuntu-latest, electron: 40 }] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
