@@ -94,6 +94,15 @@ before(async () => {
       new BrowserWindow().loadURL("data:text/html,<p>Second</p>");
     });`);
   const both = record(loadPlan(two), (line) => (said.two = `${said.two ?? ""}${line}\n`));
+  // A frame from another site, one that may do little, and after a click another one that takes its time.
+  const frames = placed("narrow", { targets: { more: "#more" }, flows: { a: ["wait 1s", "click more"] } }, "frames");
+  fs.writeFileSync(path.join(root, "frames/app/main.js"), `const { app, BrowserWindow } = require("electron");
+    const server = require("node:http").createServer((_q, r) => setTimeout(() => (r.setHeader("content-type", "text/html"), r.end("<body style='background: #0f0'>")), 700));
+    server.listen(0, "127.0.0.1", () => app.whenReady().then(() => new BrowserWindow().loadFile("index.html", { query: { from: \`http://127.0.0.1:\${server.address().port}/\` } })));`);
+  fs.writeFileSync(path.join(root, "frames/app/index.html"), `<meta charset="utf-8"><style>iframe { display: block; width: 100px; height: 50px }</style><button id="more">More</button>
+    <iframe sandbox srcdoc="<body style='background: #0f0'>"></iframe>
+    <script>const add = () => document.body.append(Object.assign(document.createElement("iframe"), { src: new URLSearchParams(location.search).get("from") })); add(); more.onclick = add;</script>`);
+  const framed = record(loadPlan(frames), (line) => (said.frames = `${said.frames ?? ""}${line}\n`));
   const early = placed("tray", { flows: { a: [] } }, "early");
   fs.writeFileSync(path.join(root, "early/app/main.js"), 'import { app } from "electron";\nawait app.whenReady();');
   waits = runApp(loadPlan(early), { patience: 3 }).catch((e) => e.message);
@@ -122,7 +131,7 @@ before(async () => {
       reach: ["click reach"], throws: ["click throw"], long: ["wait 1h"], save: ["wait 1s", "click save"], time: ["wait 5s", "click time"], next: ["wait 10s", "click next", "wait 3s"], soon: ["click soon", "wait 5s"], never: ["click never"],
     },
   });
-  await Promise.all([start, both, clock, many, helpers, signin, server]);
+  await Promise.all([start, both, framed, clock, many, helpers, signin, server]);
   lock = JSON.parse(fs.readFileSync(path.join(dir, "recording/lock.json"), "utf8"));
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -377,6 +386,20 @@ test("the same steps give the same recording", () => {
   for (const i of [0, 1, 2, 3]) {
     const { pixels, blocks } = comparePixels(picture("keys", i), picture("same-keys", i), 2);
     assert.equal(pixels, 0, `look ${i} differs at ${blocks.map((b) => `${b.x}, ${b.y}`).join("; ")}`);
+  }
+});
+
+test("frames from another site are in the picture, and nobody is told that they are missing", () => {
+  const looks = seen("a", "frames");
+  assert.deepEqual(looks.map((l) => l.late), [undefined, undefined, undefined]);
+  assert.doesNotMatch(said.frames, /still loading/);
+  for (const [i, many] of [[0, 2], [2, 3]]) {
+    const { width, data } = decode(fs.readFileSync(path.join(root, `frames/recording/a/${i}.png`))), all = looks[i].elements.filter((e) => e.tag === "iframe");
+    assert.equal(all.length, many);
+    for (const { rect: [x, y, w, h] } of all) {
+      const at = (Math.round(y + h / 2) * 2 * width + Math.round(x + w / 2) * 2) * 4;
+      assert.deepEqual([...data.subarray(at, at + 3)], [0, 255, 0], `look ${i}, the frame at ${x}, ${y}`);
+    }
   }
 });
 

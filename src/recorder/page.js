@@ -98,7 +98,8 @@ ipcRenderer.invoke = (...a) => globalThis.__unhusk.during(invoke.apply(ipcRender
 
 export class Page {
   constructor(wc, job, quit) {
-    Object.assign(this, { wc, job, open: new Set(), frames: new Set(), preparing: true });
+    // `open` are the files that were asked for and have not come, with the frame of each.
+    Object.assign(this, { wc, job, open: new Map(), frames: new Set(), preparing: true });
     pages.add(this);
     wc.once("destroyed", () => pages.delete(this));
     this.begin();
@@ -182,11 +183,16 @@ export class Page {
     heard["Runtime.executionContextsCleared"] = () => frames.clear();
     // A worker's own script has no loader, and its end is not reported here.
     heard["Network.requestWillBeSent"] = (p) => {
-      if (p.loaderId) open.add(p.requestId);
+      if (p.loaderId) open.set(p.requestId, p.frameId);
       if (/^https?:/.test(p.request.url)) seen.hosts.add(new URL(p.request.url).host);
     };
     heard["Network.webSocketCreated"] = (p) => seen.hosts.add(new URL(p.url).host);
     heard["Network.loadingFinished"] = heard["Network.loadingFailed"] = (p) => open.delete(p.requestId);
+    // A frame from another site moves to a process of its own, and its files are no longer reported here.
+    heard["Page.frameDetached"] = (p) => {
+      for (const [id, frame] of open) if (frame === p.frameId) open.delete(id);
+      this.apart ||= p.reason === "swap";
+    };
     // Electron before 35 often does not say that a script has come. A page has loaded when all of them have.
     if (parseInt(process.versions.electron) < 35) heard["Page.loadEventFired"] = () => open.clear();
     heard["Page.fileChooserOpened"] = () => note("open-dialog");
@@ -287,7 +293,7 @@ export class Page {
 
   /** Something is on its way that the page's clock does not know of: a picture, a script, another page. */
   busy() {
-    return this.preparing || this.open.size > 0 || this.wc.isLoadingMainFrame();
+    return this.preparing || this.open.size > 0 || this.wc.isLoadingMainFrame() || Boolean(this.apart && this.wc.isLoading());
   }
 
   /**
@@ -304,7 +310,7 @@ export class Page {
       if (quiet || --this.patience > 0) continue;
       // Something that never ends, such as an event stream. It is not waited for again.
       this.late = true;
-      for (const p of pages) p.open.clear();
+      for (const p of pages) p.open.clear(), (p.apart = false);
       break;
     }
     return any;
