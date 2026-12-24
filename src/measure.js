@@ -1,11 +1,12 @@
 // Size, memory and launch time of both apps, measured the same way, one after the other.
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { findElectron } from "./record.js";
-import { Problem, bold, dim, table, writeJson, yellow } from "./util.js";
+import { Problem, bold, dim, finallyDo, table, writeJson, yellow } from "./util.js";
 
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const run = (cmd, args) => {
@@ -30,6 +31,14 @@ export function size(paths, skip = new Set()) {
   return { bytes, zipped };
 }
 
+const startable = (file) => {
+  try {
+    return fs.statSync(file).isFile() && (fs.accessSync(file, fs.constants.X_OK), true);
+  } catch {
+    return false;
+  }
+};
+
 const children = (pid) => [pid, ...run("pgrep", ["-P", String(pid)]).split("\n").filter(Boolean).flatMap((p) => children(Number(p)))];
 
 /** Memory that belongs to these processes, in bytes: what Activity Monitor shows, or PSS on Linux. */
@@ -47,9 +56,9 @@ function memory(pids) {
   return total;
 }
 
-function launcher() {
+function launcher(dir) {
   if (process.platform !== "darwin") return null;
-  const bin = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-")), "launch");
+  const bin = path.join(dir, "launch");
   try {
     execFileSync("cc", ["-O2", path.join(import.meta.dirname, "launch.c"), "-o", bin, "-framework", "ApplicationServices"], { stdio: "ignore" });
     return bin;
@@ -65,28 +74,28 @@ export async function measure(plan, { runs = 10, sizeOnly = false }, log) {
   if (!Number.isInteger(runs) || runs < 1) throw new Problem("--runs must be 1 or more");
   const electron = findElectron(plan);
   const bundle = /^(.*?\.app)\//.exec(electron)?.[1] ?? path.dirname(electron);
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-")), profile = path.join(tmp, "profile");
+  const drop = finallyDo(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));
   const sides = [
     { side: "electron", cmd: [electron, `--user-data-dir=${profile}`, plan.measure?.electron ?? plan.app], files: [bundle, plan.app], skip: new Set([...["node_modules/electron", "node_modules/.cache", ".git", "target"].map((d) => path.join(plan.app, d)), plan.recording, plan.results]) },
     { side: "port", cmd: [plan.port.release, ...plan.port.args, ...(plan.measure?.port ?? [])], files: [plan.port.release] },
   ];
-  const launch = sizeOnly ? null : launcher();
-  const stop = (pid) => children(pid).forEach((p) => {
+  if (!sizeOnly) for (const { cmd: [program] } of sides) if (!startable(program)) throw new Problem(`${program} is not a program that can be started`);
+  const launch = sizeOnly ? null : launcher(tmp);
+  const stop = (pids, signal) => pids.forEach((p) => {
     try {
-      process.kill(p);
+      process.kill(p, signal);
     } catch {}
   });
   const start = async (cmd) => {
-    if (launch) {
-      const [pid, ms] = await new Promise((resolve, reject) => {
-        let out = "";
-        const p = spawn(launch, cmd, { cwd: plan.dir });
-        p.stdout.on("data", (d) => (out += d)).on("end", () => resolve(out.trim().split(" ").map(Number)));
-        p.on("error", reject);
-      });
-      return { pid, ms: ms < 0 ? null : ms };
-    }
-    return { pid: spawn(cmd[0], cmd.slice(1), { cwd: plan.dir, stdio: "ignore" }).pid, ms: null };
+    const p = launch ? spawn(launch, cmd, { cwd: plan.dir, stdio: ["ignore", "pipe", "inherit"] }) : spawn(cmd[0], cmd.slice(1), { cwd: plan.dir, stdio: "ignore" });
+    let out = "";
+    p.stdout?.on("data", (d) => (out += d));
+    await once(p, launch ? "close" : "spawn");
+    const [pid, ms] = launch ? out.trim().split(" ").map(Number) : [p.pid, -1];
+    // A pid of 0 would mean unhusk itself and whoever started it.
+    if (!(pid > 0)) throw new Problem(`could not start ${cmd[0]}`);
+    return { pid, ms: ms < 0 ? null : ms };
   };
   if (!sizeOnly) log(yellow(`Windows will open and close ${runs * 2} times.`));
   const load = os.loadavg()[0];
@@ -95,6 +104,7 @@ export async function measure(plan, { runs = 10, sizeOnly = false }, log) {
   for (let i = 0; i < out.runs; i++)
     for (const s of i % 2 ? [...sides].reverse() : sides) {
       const { pid, ms } = await start(s.cmd);
+      const end = finallyDo(() => stop(children(pid), "SIGKILL"));
       const r = out.sides[s.side];
       r.launch.push(ms);
       // Memory settles slowly, so three runs wait for it and the rest only time the launch.
@@ -104,10 +114,13 @@ export async function measure(plan, { runs = 10, sizeOnly = false }, log) {
         r.processes = pids.length;
         r.memory.push(memory(pids));
       } else await nap(300);
-      stop(pid);
+      const pids = children(pid);
+      stop(pids, "SIGTERM");
       await nap(400);
+      stop(pids, "SIGKILL"); // Some apps only hide when they are asked to quit.
+      end();
     }
-  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  drop();
   for (const r of Object.values(out.sides)) {
     const [first, ...warm] = r.launch;
     r.launchMedian = !r.launch.length || r.launch.includes(null) ? null : median(warm.length ? warm : [first]);

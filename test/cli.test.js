@@ -61,6 +61,14 @@ test("an Electron that is too old is refused by its number", () => {
   assert.match(unhusk("record", "-C", dir).said, /needs Electron 30 or newer, and this is 28/);
 });
 
+test("measure starts nothing when one of the two is not a program", { skip: process.platform === "win32" }, () => {
+  const dir = folder("text", { "app/package.json": {}, "unhusk.json": { ...plan, port: { release: "port.txt" } }, "port.txt": "not a program" });
+  const { code, said } = unhusk("measure", "-C", dir);
+  assert.equal(code, 2);
+  assert.match(said, /port\.txt is not a program that can be started/);
+  assert.doesNotMatch(said, /Windows will open/);
+});
+
 test("a mistake is told without a stack, and one of unhusk itself with it", () => {
   const broken = unhusk("scan", folder("broken", { "package.json": "{" }));
   assert.equal(broken.code, 2);
