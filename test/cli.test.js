@@ -79,6 +79,15 @@ test("what is missing is named before anything starts", () => {
   assert.match(unhusk("check", "-C", lock).said, /there is no recording yet/);
 });
 
+test("a folder that nobody may write to is no mistake of unhusk", { skip: process.platform === "win32" || process.getuid() === 0 }, () => {
+  const dir = folder("read-only", { "app/package.json": {}, "app/index.js": "", "unhusk.json": plan });
+  fs.chmodSync(dir, 0o500);
+  const { code, said } = unhusk("record", "-C", dir);
+  fs.chmodSync(dir, 0o700);
+  assert.equal(code, 2);
+  assert.match(said, /^unhusk: EACCES: permission denied, mkdir '.*recording\.new'\n$/);
+});
+
 test("an app is recorded once at a time, and what an interrupted recording left is replaced", () => {
   const dir = folder("twice", { "app/package.json": {}, "app/index.js": "", "unhusk.json": plan, "recording.new/pid": String(process.pid) });
   const { code, said } = unhusk("record", "-C", dir);

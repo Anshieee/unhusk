@@ -91,6 +91,8 @@ export async function main(argv) {
     }
   } catch (e) {
     if (e instanceof Problem || e.code?.startsWith?.("ERR_PARSE_ARGS")) return console.error(`${red("unhusk:")} ${e.message}`), 2;
+    // A folder that nobody may write to, a full disk: nothing that unhusk could do about it.
+    if (e.syscall) return console.error(`${red("unhusk:")} ${e.message}`), 2;
     // Not 1: that would say that the port differs.
     return console.error(`${red("unhusk stopped because of a mistake in unhusk itself.")} Please report it: https://github.com/fatihuzuntas/unhusk/issues\n${e?.stack ?? e}`), 2;
   }
