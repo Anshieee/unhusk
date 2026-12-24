@@ -1,0 +1,20 @@
+{
+ "dark/1": {
+  "reason": "The port carries Lato 2.0; the web page loads Lato 1 from Google Fonts. The last letters of the app's name are spaced a little differently."
+ },
+ "dark/2": {
+  "reason": "The port carries Lato 2.0; the web page loads Lato 1 from Google Fonts. The last letters of the app's name are spaced a little differently."
+ },
+ "dark/3": {
+  "reason": "The port carries Lato 2.0; the web page loads Lato 1 from Google Fonts. The last letters of the app's name are spaced a little differently."
+ },
+ "resume-at-24-05/5": {
+  "reason": "A bug in the original: resuming at 24:05 jumps to 2400:04. The port resumes from the time on screen.",
+  "missing": [
+   "2400:04"
+  ],
+  "extra": [
+   "24:04"
+  ]
+ }
+}
