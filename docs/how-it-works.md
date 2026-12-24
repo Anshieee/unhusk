@@ -6,7 +6,7 @@ unhusk runs the original once, writes down what it showed, and then holds the po
 
 `unhusk record` starts Electron with its own entry file (`src/recorder/main.mjs`), which then loads your app's real main process. It loads the `main` file of `package.json` directly, not `npm start`. Your preload scripts, IPC, file access and network requests run as they always do. What changes:
 
-- **No window appears.** Every window starts hidden and stays hidden, so nothing takes the keyboard from you while you work on. Tray icons stay out of the menu bar. On Linux the windows are drawn to a screen that exists only in memory, so no X server is needed.
+- **No window appears.** Every window starts hidden and stays hidden, so nothing takes the keyboard from you while you work on. The app is told that its windows are on screen. Tray icons stay out of the menu bar. On Linux the windows are drawn to a screen that exists only in memory: Electron 43 and later bring their own, older ones need `xvfb`.
 - **Time is fake.** In the page, its frames and its preload script, `Date`, timers and animation frames follow one clock that moves only when a step says so. `wait 25m` takes a moment. A page that opens later goes on from there. CSS animations are taken to their end before each picture. The main process keeps the real clock. Before the fake one moves on, unhusk waits up to three seconds for replies to `ipcRenderer.invoke` and for network requests, so the same steps give the same recording.
 - **Motion is reduced.** The page is told that the person prefers reduced motion, and so is the port.
 - **Input is real.** Clicks and keys go through Chromium's input system at the element's position. A click on something that is hidden or covered fails, as it would for a person.

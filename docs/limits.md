@@ -31,7 +31,9 @@ A green check means: on the screens you recorded, the port shows the same words 
 - The recording is not a sandbox. An app that deletes files or calls a server does so while it is recorded.
 - The main process, web workers, `<webview>`, WebGL, video and frames from another site keep the real clock. An app that counts time in its main process does not get further during a `wait`.
 - What a timer asks of the main process during a `wait` is answered when the wait is over.
+- While it is recorded, `app.isPackaged` is false. An app that loads its page from a development server because of that needs the server.
 - Rune has no flag for the time of day. `check` gives the port the recording's time zone in `TZ` and the moment it starts from in `UNHUSK_CLOCK`, such as `2026-01-01T12:00:00Z`. A port that shows a date or a time has to begin there when that variable is set, or it shows today's.
+- Electron 30 is the oldest that works. On Linux, 42 and older also need `xvfb`.
 - Native modules must match the Electron version you record with.
 
 **It has been tried on two apps**, on one Mac. On Linux, recording and the tests have run in a container, but no Rune port was checked there. Windows has not been tried. The apps are [Pomolectron](../examples/pomolectron), written by someone else, and [Notes](../examples/notes), written for this repository. Expect rough edges with yours, and [say so](https://github.com/fatihuzuntas/unhusk/issues).
