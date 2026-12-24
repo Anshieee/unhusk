@@ -31,7 +31,9 @@
   $("tip").showPopover();
   $("motion").textContent = matchMedia("(prefers-reduced-motion: reduce)").matches ? "Still" : "Moving";
   const say = (text) => ($("answer").textContent = text), time = () => new Date().toISOString().slice(11, 23);
-  api.hear((text) => ($("told").textContent += `${text}. `));
+  const told = [];
+  // Which of the two is heard first is up to the browser.
+  api.hear((text) => ($("told").textContent = `${told.push(text) && told.sort().join(". ")}.`));
   $("ask").onclick = async () => say(await api.ask("slow"));
   $("never").onclick = () => api.ask("never");
   $("save").onclick = async () => {

@@ -132,7 +132,7 @@ test("a slow answer from the main process is waited for", () => assert.ok(words(
 
 test("animations are asked to be still, as in the port", () => assert.ok(words(seen("keys")[0]).includes("Still")));
 
-test("the first page hears once that it is there, and is the first", () => assert.ok(/^(Told once. Ready.|Ready. Told once.)$/.test(words(seen("keys")[0])[3]), words(seen("keys")[0]).join("|")));
+test("the first page hears once that it is there, and is the first", () => assert.equal(words(seen("keys")[0])[3], "Ready. Told once."));
 
 test("time waits for an answer, however long it really takes", () => assert.ok(words(seen("save")[2]).includes("Saved at 12:00:01.000, closed at 12:00:01.400"), words(seen("save")[2]).join("|")));
 
