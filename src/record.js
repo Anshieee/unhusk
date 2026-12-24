@@ -109,20 +109,36 @@ function crate(plan) {
   return null;
 }
 
+/** Folders of an app that it does not run anything from. Only Cargo's "target" is one, and any other may have that name too. */
+const idle = (name, dir) => /^(node_modules|\.git)$/.test(name) || (name === "target" && ["CACHEDIR.TAG", "../Cargo.toml"].some((f) => fs.existsSync(path.join(dir, f))));
+
 /** Files that systems leave in every folder they show. */
 const LITTER = /^(\.DS_Store|Thumbs\.db|desktop\.ini)$/;
 
-/** Everything the app may run, built files included. What unhusk and the port write is left out. */
-const sources = (plan) => {
-  const h = [];
+/** Every file the app may run, built files included, with its hash. What unhusk and the port write is left out. */
+function sources(plan) {
+  const app = fs.realpathSync(plan.app), been = new Set();
   const ours = [plan.recording, `${plan.recording}.new`, plan.results, plan.accepted, `${plan.accepted}.json`, plan.file, crate(plan)].filter(Boolean);
   const rust = fs.existsSync(path.join(plan.app, "Cargo.toml")); // The port shares the app's own folder.
-  const mine = (f) => ours.some((o) => inside(f, o)) || (rust && /(\.rs|[\\/]Cargo\.(toml|lock))$/.test(f));
-  for (const f of walk(plan.app, /^(node_modules|\.git|target)$/)) if (!mine(f) && !LITTER.test(path.basename(f))) h.push(path.relative(plan.app, f).split(path.sep).join("/") + " " + sha256(fs.readFileSync(f)));
-  return sha256(h.join("\n"));
-};
+  const mine = (f) => ours.some((o) => inside(f, o)) || (rust && /(\.rs|[\\/]Cargo\.(toml|lock))$/.test(f)) || LITTER.test(path.basename(f));
+  // A link may lead to all programs of the system. A folder counts when it lies next to the app or in it, once.
+  const follow = (link) => {
+    const to = fs.existsSync(link) && fs.realpathSync(link);
+    return to && (!fs.statSync(to).isDirectory() || (inside(to, path.dirname(app)) && !inside(app, to) && !been.has(to) && Boolean(been.add(to))));
+  };
+  const files = [...walk(plan.app, idle, follow)];
+  // A page from elsewhere comes with what lies around it, unless that is the folder of unhusk.json.
+  const around = plan.page && !inside(plan.page, plan.app) && path.dirname(plan.page);
+  if (around) files.push(...(inside(plan.file, around) ? [plan.page] : walk(around, idle, follow)));
+  return files.filter((f) => !mine(f)).map((f) => `${path.relative(plan.app, f).split(path.sep).join("/")} ${sha256(fs.readFileSync(f))}`);
+}
+const whole = (files) => sha256(files.join("\n"));
+/** Tells one version of the app from the next. */
+export const version = (plan) => whole(sources(plan));
 
-const hashes = (dir) => Object.fromEntries([...walk(dir, /^$/)].filter((f) => path.basename(f) !== "lock.json" && !LITTER.test(path.basename(f))).map((f) => [path.relative(dir, f).split(path.sep).join("/"), sha256(fs.readFileSync(f))]));
+/** What a recording is made of, besides its lock.json. */
+const listed = (dir) => [...walk(dir, () => false)].map((f) => path.relative(dir, f).split(path.sep).join("/")).filter((f) => f !== "lock.json" && !LITTER.test(path.posix.basename(f)));
+const hashes = (dir) => Object.fromEntries(listed(dir).map((f) => [f, sha256(fs.readFileSync(path.join(dir, f)))]));
 
 /** Refuses to replace a folder that holds something else than what unhusk marks with this file. */
 function ours(folder, mark) {
@@ -184,9 +200,9 @@ async function recordInto(folder, plan, log) {
     log(`${bold(flow.name)} ${dim(`${steps.length + 1} looks`)}`);
   });
   fs.rmSync(path.join(folder, "pid"));
-  writeJson(path.join(folder, "lock.json"), { version: 1, plan: sha256(planKey(plan)), app: sources(plan), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached: Object.keys(ran).filter((k) => !ran[k]).sort(), minified: [...minified].sort(), elsewhere: [...elsewhere].sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
-  const idle = Object.keys(ran).filter((k) => !ran[k]).sort();
-  if (idle.length) log(`${dim("No flow ran these functions of the app:")}\n${idle.slice(0, 12).map((k) => `  ${k}`).join("\n")}${idle.length > 12 ? `\n  and ${idle.length - 12} more` : ""}`);
+  writeJson(path.join(folder, "lock.json"), { version: 1, plan: sha256(planKey(plan)), app: version(plan), versions, hosts: [...hosts].sort(), errors: [...new Set(errors)].sort(), functions: Object.keys(ran).length, unreached: Object.keys(ran).filter((k) => !ran[k]).sort(), minified: [...minified].sort(), elsewhere: [...elsewhere].sort(), platform: `${process.platform}-${process.arch}`, files: hashes(folder) });
+  const unreached = Object.keys(ran).filter((k) => !ran[k]).sort();
+  if (unreached.length) log(`${dim("No flow ran these functions of the app:")}\n${unreached.slice(0, 12).map((k) => `  ${k}`).join("\n")}${unreached.length > 12 ? `\n  and ${unreached.length - 12} more` : ""}`);
   if (minified.size) log(dim(`Not looked into, because they are minified: ${[...minified].sort().join(", ")}`));
   if (elsewhere.size) log(dim(`Not looked into, because they are not files of the app: the scripts from ${[...elsewhere].sort().join(", ")}`));
   if (empty.length) log(yellow(`The first screen of "${empty.join('", "')}" is empty. Look at its picture before you trust this recording.`));
@@ -204,6 +220,6 @@ export function openRecording(plan) {
   const changed = [...new Set([...Object.keys(now), ...Object.keys(lock.files)])].filter((f) => now[f] !== lock.files[f]);
   if (changed.length) throw new Problem(`the recording was changed by hand: ${changed.slice(0, 5).join(", ")}. Run: unhusk record`);
   if (lock.plan !== sha256(planKey(plan))) throw new Problem("unhusk.json changed since the recording. Run: unhusk record");
-  if (fs.existsSync(plan.app) && lock.app !== sources(plan)) throw new Problem("the Electron app changed since the recording. Run: unhusk record");
+  if (fs.existsSync(plan.app) && lock.app !== version(plan)) throw new Problem("the Electron app changed since the recording. Run: unhusk record");
   return { lock, id: sha256(fs.readFileSync(file)), flows: plan.flows.map((f) => ({ ...f, dir: path.join(plan.recording, f.slug), looks: readJson(path.join(plan.recording, f.slug, "seen.json")) })) };
 }

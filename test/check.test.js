@@ -6,9 +6,10 @@ import path from "node:path";
 import { after, describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { accept, check, lastCheck } from "../src/check.js";
-import { loadPlan } from "../src/plan.js";
-import { openRecording } from "../src/record.js";
+import { loadPlan, planKey } from "../src/plan.js";
+import { openRecording, version } from "../src/record.js";
 import { report } from "../src/report.js";
+import { sha256 } from "../src/util.js";
 
 const root = path.join(import.meta.dirname, "..");
 const made = [];
@@ -178,6 +179,26 @@ test("the port's project may lie around the app", () => {
   openRecording(p.plan());
   fs.appendFileSync(path.join(p.dir, "electron/index.html"), " ");
   assert.throws(() => openRecording(p.plan()), /Electron app changed/);
+});
+
+test("a change of the app is noticed wherever it keeps its files", { skip: process.platform === "win32" }, () => {
+  const p = project(), lock = path.join(p.dir, "recording/lock.json");
+  const put = (f, what = "1") => (fs.mkdirSync(path.dirname(path.join(p.dir, f)), { recursive: true }), fs.writeFileSync(path.join(p.dir, f), what));
+  // A folder that is only called "target", links, and a page from elsewhere.
+  for (const f of ["electron/target/a.js", "shared/b.js", "electron/native/Cargo.toml", "electron/native/target/built", "elsewhere.js", "dist/index.html", "dist/c.js"]) put(f);
+  for (const [name, to] of [["shared", "../shared"], ["b.js", "../shared/b.js"], ["up", ".."], ["round", "."], ["nowhere", "../gone"]]) fs.symlinkSync(to, path.join(p.dir, "electron", name));
+  p.edit((x) => (x.page = "dist/index.html"));
+  const keep = () => fs.writeFileSync(lock, JSON.stringify({ ...JSON.parse(fs.readFileSync(lock, "utf8")), app: version(p.plan()), plan: sha256(planKey(p.plan())) }));
+  for (const f of ["electron/index.html", "electron/target/a.js", "shared/b.js", "dist/index.html", "dist/c.js"]) {
+    keep();
+    openRecording(p.plan());
+    put(f, "2");
+    assert.throws(() => openRecording(p.plan()), /Electron app changed/, f);
+  }
+  keep();
+  // Neither what Cargo builds is the app's, nor all that lies around it because a link leads there.
+  for (const f of ["electron/native/target/built", "elsewhere.js"]) put(f, "2");
+  openRecording(p.plan());
 });
 
 test("looser limits do not need a new recording", async () => {

@@ -31,14 +31,17 @@ export const sha256 = (data) => createHash("sha256").update(data).digest("hex");
 /** Whether a file or folder is this folder, or somewhere in it. */
 export const inside = (file, dir) => (file + path.sep).startsWith(dir + path.sep);
 
-/** Files under a folder, in a fixed order. `skip` matches folder names. */
-export function* walk(dir, skip = /^(node_modules|\.git)$/) {
+/**
+ * Files under a folder, in a fixed order. `skip(name, path)` says which folders to leave out, and
+ * `follow(path)` which symbolic links to go after.
+ */
+export function* walk(dir, skip = (name) => /^(node_modules|\.git)$/.test(name), follow = () => false) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
-    if (e.isSymbolicLink()) continue;
-    const p = path.join(dir, e.name);
-    if (e.isDirectory()) {
-      if (!skip.test(e.name)) yield* walk(p, skip);
-    } else if (e.isFile()) yield p;
+    const p = path.join(dir, e.name), is = e.isSymbolicLink() ? follow(p) && fs.statSync(p) : e;
+    if (!is) continue;
+    if (is.isDirectory()) {
+      if (!skip(e.name, p)) yield* walk(p, skip, follow);
+    } else if (is.isFile()) yield p;
   }
 }
 

@@ -48,7 +48,7 @@ export function scan(app) {
   };
   const channels = new Map();
   let files = 0, lines = 0;
-  for (const f of walk(app, /^(node_modules|\.git|target)$/)) {
+  for (const f of walk(app, (name) => /^(node_modules|\.git|target)$/.test(name))) {
     const rel = path.relative(app, f).split(path.sep).join("/");
     if (!CODE.test(rel) || SKIP.test(rel) || fs.statSync(f).size > 2e6) continue;
     const raw = fs.readFileSync(f, "utf8"), code = bare(raw);
