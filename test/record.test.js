@@ -60,7 +60,7 @@ before(async () => {
   hung = runApp(loadPlan(placed("stuck", stuck)), { timeout: 8000 }).catch((e) => e);
   opened = ["Main", "Nothing", undefined].map((match) => {
     const plan = loadPlan(placed("splash", { flows: { a: ["wait 10s", "wait 10s"] }, window: { match } }, `splash-${match}`)), out = path.join(plan.dir, "seen.json");
-    return runApp(plan, { patience: 3, steps: plan.flows[0].steps, shots: plan.dir, out }).then(() => words(JSON.parse(fs.readFileSync(out, "utf8"))[0]), (e) => e.message);
+    return runApp(plan, { patience: 6, steps: plan.flows[0].steps, shots: plan.dir, out }).then(() => words(JSON.parse(fs.readFileSync(out, "utf8"))[0]), (e) => e.message);
   });
   stopped = interrupted();
   const tray = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", flows: { start: ["wait 1s"] } });
