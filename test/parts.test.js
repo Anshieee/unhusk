@@ -321,6 +321,9 @@ test("scan tells the answers in Rune's own table from those of unhusk", () => {
   fs.writeFileSync(path.join(dir, "main.js"), 'const { shell, webUtils } = require("electron");\nipcMain.handle("open", () => shell.beep(webUtils));');
   const r = scan(dir), said = printScan(r);
   assert.deepEqual(r.items.map((i) => [i.name, i.ours]), [["shell", undefined], ["webUtils", true]]);
+  // Rune's table has a row for printing from it, and none that says what becomes of the rest.
+  fs.writeFileSync(path.join(dir, "main.js"), 'const { webContents } = require("electron");\nwebContents.getAllWebContents();');
+  assert.match(printScan(scan(dir)), /webContents\*  /);
   assert.match(said, /shell  .*\n  webUtils\*  [^]*\n1 message between page and main process[^]*except those marked \*/);
   fs.rmSync(dir, { recursive: true });
 });

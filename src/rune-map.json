@@ -32,13 +32,13 @@
     "contextBridge": ["gone", "one process: change the state directly"],
     "webFrame": ["gone", "there is no page", "unhusk"],
     "webUtils": ["gone", "there is no page", "unhusk"],
-    "webContents": ["gone", "there is no page. Printing: rune::print"],
+    "webContents": ["gone", "there is no page. Printing: rune::print", "unhusk"],
     "utilityProcess": ["gone", "rune::task::spawn", "unhusk"],
     "MessageChannelMain": ["gone", "one process: change the state directly", "unhusk"],
     "WebContentsView": ["partial", "El::native_view. You bring the web view; no Linux backend"],
     "BrowserView": ["partial", "El::native_view. You bring the web view; no Linux backend", "unhusk"],
     "crashReporter": ["partial", "App::on_panic. No native crash capture"],
-    "app": ["exists", "App. See the calls below"]
+    "app": ["exists", "App. Calls that need more have a row of their own"]
   },
   "calls": {
     "app.setAsDefaultProtocolClient": ["partial", "AppHandle::register_url_scheme. Not on Linux"],
