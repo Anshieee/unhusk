@@ -16,7 +16,11 @@ A green check means: on the screens you recorded, the port shows the same words 
 - what the app writes to disk or sends over the network
 - any system other than the one you ran it on
 
-**It forgives small things.** A shift of half a point always passes. So does a flat colour that is off by up to 8 of 255 steps, and up to 32 next to a strong edge, such as inside small text. A short or dotted line can pass if it is under 16 points.
+**It forgives small things.** These pass:
+
+- a shift of one pixel. That is half a point at `"scale": 2`, which `init` writes, and a full point at scale 1. Use 2
+- a flat colour that is off by up to 8 of 255 steps, and up to 32 next to a strong edge, such as inside small text
+- a mark thinner than 2 points that covers less than 12% of a 12 pt square: a strike-through on small text, a hairline shorter than 16 points, a control smaller than 16 points that sits one point off
 
 **The comparison cuts both ways.** A port can be different and better. Use `accept`, and write down why.
 

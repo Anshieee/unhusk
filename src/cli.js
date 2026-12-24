@@ -1,7 +1,7 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { accept, check } from "./check.js";
-import { loadPlan } from "./plan.js";
+import { LENGTHS, loadPlan } from "./plan.js";
 import { record } from "./record.js";
 import { Problem, bold, dim, green, red, table, yellow } from "./util.js";
 
@@ -57,11 +57,11 @@ export async function main(argv) {
         if (v.json) log(JSON.stringify(r, null, 1));
         else {
           const mark = { same: green("same"), accepted: yellow("accepted"), different: red("different") };
-          log(table([["look", "after", "", "pixels", "worst block", "line", "text"].map((s) => dim(s)), ...r.looks.map((l) => [l.id, l.step, mark[l.state], `${l.pixels}%`, `${l.block}%`, l.line ? `${l.line} pt` : "", [l.text.missing.length ? `missing: ${l.text.missing.join(" ")}` : "", l.text.extra.length ? `extra: ${l.text.extra.join(" ")}` : ""].filter(Boolean).join("; ") || "equal"])]));
+          log(table([["look", "after", "", "pixels", "worst block", "line", "spot", "text"].map((s) => dim(s)), ...r.looks.map((l) => [l.id, l.step, mark[l.state], `${l.pixels}%`, `${l.block}%`, l.line ? `${l.line} pt` : "", l.spot ? `${l.spot} pt` : "", [l.text.missing.length ? `missing: ${l.text.missing.join(" ")}` : "", l.text.extra.length ? `extra: ${l.text.extra.join(" ")}` : ""].filter(Boolean).join("; ") || "equal"])]));
           for (const l of r.looks.filter((x) => x.size)) log(`\n${l.id}: the pictures have different sizes: ${l.size.map((s) => s.join("×")).join(" and ")}`);
           const n = (s) => r.looks.filter((l) => l.state === s).length;
           log(`\n${bold(r.verdict === "same" ? "No unexpected difference" : `${n("different")} different`)}, ${n("same")} the same, ${n("accepted")} accepted.`);
-          if (r.loosened.length) log(yellow(`Looser than usual: ${r.loosened.map((k) => `${k} ${r.limits[k]}${k === "line" ? " pt" : "%"}`).join(", ")}. The report says so too.`));
+          if (r.loosened.length) log(yellow(`Looser than usual: ${r.loosened.map((k) => `${k} ${r.limits[k]}${LENGTHS.includes(k) ? " pt" : "%"}`).join(", ")}. The report says so too.`));
           for (const l of r.looks.filter((x) => x.state === "accepted")) log(dim(`accepted ${l.id}: ${l.reason}`));
           if (r.recorded.platform !== r.platform) log(yellow(`Recorded on ${r.recorded.platform}, checked on ${r.platform}. Fonts differ between systems, so record here if text is off.`));
           if (r.errors.length) log(yellow(`The original threw ${r.errors.length} error${r.errors.length === 1 ? "" : "s"} while it was recorded. See recording/lock.json.`));

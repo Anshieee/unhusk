@@ -5,8 +5,12 @@
  * differently, so there is room next to strong edges and almost none on a flat surface.
  */
 const LEAST = 8, MOST = 32;
-/** Side of a block, in points. A missing icon or label fills one. */
+/** Side of a block, in points. A missing button, filled icon or label fills one. */
 const BLOCK = 12;
+/** Smaller solid squares of wrong pixels than this, in pixels, are the grain of two text engines. */
+const GRAIN = 3;
+/** How far, in pixels, the same thing may sit from its place: half a point at scale 2. */
+const REACH = 1;
 /** Red, green, blue and what lies between them, so that a grey pattern does not hide a coloured one. */
 const AXES = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, -1, 0], [0, 1, -1], [1, 0, -1]];
 
@@ -21,14 +25,16 @@ const flat = ({ data }) => {
 };
 
 /**
- * A pixel is different when its colour is outside everything the other picture has within half a
- * point of it, in either direction. Text drawn by another engine, half a point off, passes.
+ * A pixel is different when its colour is outside everything the other picture has within a pixel
+ * of it, in either direction. Text drawn by another engine, half a point off, passes at scale 2.
  * A block is a 12 pt square: one wrong block fails a screen even when the rest is empty and equal.
+ * A line is a straight run of wrong pixels, and a spot the largest square of nothing but wrong
+ * ones: a border, a chevron, a dot or a lost round corner covers too little to fill a block.
  * `ignore` lists rectangles, in points, that are left out: the port's blinking caret.
  */
 export function comparePixels(a, b, scale, ignore = []) {
-  if (a.width !== b.width || a.height !== b.height) return { size: [[a.width, a.height], [b.width, b.height]], pixels: 100, block: 100, line: 0, blocks: [], map: null };
-  const { width: W, height: H } = a, A = flat(a), B = flat(b), r = Math.max(1, Math.round(scale / 2));
+  if (a.width !== b.width || a.height !== b.height) return { size: [[a.width, a.height], [b.width, b.height]], pixels: 100, block: 100, line: 0, spot: 0, blocks: [], map: null };
+  const { width: W, height: H } = a, A = flat(a), B = flat(b), r = REACH;
   const bad = new Uint8Array(W * H);
   const lo = new Int16Array(6), hi = new Int16Array(6);
   // The lightest and darkest of each channel in each picture. A strong edge is one where these are far apart.
@@ -77,6 +83,14 @@ export function comparePixels(a, b, scale, ignore = []) {
     for (let y = 0; y < H; y++) for (let x = 0, n = 0; x < W; x++) line = Math.max(line, (n = bad[y * W + x] ? n + 1 : 0));
     for (let x = 0; x < W; x++) for (let y = 0, n = 0; y < H; y++) line = Math.max(line, (n = bad[y * W + x] ? n + 1 : 0));
   }
+  let spot = 0;
+  if (count) {
+    // How large a wrong square ends at each pixel of the row above, and of this one.
+    let above = new Uint16Array(W + 1), here = new Uint16Array(W + 1);
+    for (let y = 0; y < H; y++, [above, here] = [here, above])
+      for (let x = 0; x < W; x++) spot = Math.max(spot, (here[x + 1] = bad[y * W + x] ? 1 + Math.min(above[x], above[x + 1], here[x]) : 0));
+    if (spot < GRAIN) spot = 0;
+  }
   const side = Math.round(BLOCK * scale), blocks = [];
   // Blocks overlap by half, so a mark on a boundary is not split in two.
   if (count) for (let y = 0; y < H; y += side / 2)
@@ -95,7 +109,7 @@ export function comparePixels(a, b, scale, ignore = []) {
     map[i * 4 + 2] = bad[i] ? 72 : g;
     map[i * 4 + 3] = 255;
   }
-  return { pixels: round((count / (W * H)) * 100), block: round(blocks[0]?.share ?? 0), line: line / scale, blocks: blocks.slice(0, 5).map((k) => ({ ...k, share: round(k.share) })), map: { width: W, height: H, data: map } };
+  return { pixels: round((count / (W * H)) * 100), block: round(blocks[0]?.share ?? 0), line: round(line / scale), spot: round(spot / scale), blocks: blocks.slice(0, 5).map((k) => ({ ...k, share: round(k.share) })), map: { width: W, height: H, data: map } };
 }
 
 const words = (list) => list.flatMap((t, of) => t.text.normalize("NFC").split(" ").filter(Boolean).map((word, at) => ({ word, rect: t.rect, of, at })));

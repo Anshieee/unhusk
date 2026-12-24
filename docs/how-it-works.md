@@ -30,14 +30,15 @@ Every step takes 630 ms on both sides, so fades have ended, and no look falls on
 
 A screen is different when any of these is true (the first is exact, the others have limits):
 
-1. **Words.** A word is visible on one side only.
+1. **Words.** A word is visible on one side only, or not in the same place, or in another order. Two values that changed places are two mistakes. It does not matter how a line is cut into pieces.
 2. **Pixels.** More than 1% of pixels differ.
-3. **One square.** More than 15% of any 12 × 12 pt square differs. This is what catches a missing icon on an otherwise empty screen.
+3. **One square.** More than 12% of any 12 × 12 pt square differs. This is what catches a missing button or icon on an otherwise empty screen.
 4. **One line.** Wrong pixels form an unbroken straight line of 16 pt or more: a missing border, rule or underline.
+5. **One spot.** Wrong pixels fill a square of 2 × 2 pt: a missing dot, a chevron, a round corner drawn square.
 
-A pixel differs when its colour is outside everything the other picture has within half a point around it, in either direction. How far outside depends on the place: 8 of 255 steps on a flat surface, up to 32 next to a strong edge, where two engines smooth text differently. On our recordings a half point shift passes and a full point is red; a tint of 10 steps passes and 12 is red. The blinking caret is left out.
+A pixel differs when its colour is outside everything the other picture has within one pixel around it, in either direction. At scale 2 a pixel is half a point, so a half point shift passes and a full point is red. How far outside depends on the place: 8 of 255 steps on a flat surface, up to 32 next to a strong edge, where two engines smooth text differently. The blinking caret is left out.
 
-The limits are in `unhusk.json` under `limits` (`pixels`, `block`, `line`). `check` and the report say so when they are looser than usual.
+The limits are in `unhusk.json` under `limits` (`pixels`, `block`, `line`, `spot`). `check` and the report say so when they are looser than usual.
 
 The result is tied to the recording and to the port's binary. `report` and `accept` refuse a result that is older than either.
 

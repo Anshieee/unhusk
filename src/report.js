@@ -36,7 +36,7 @@ export function html(plan, check, measure, picture) {
   const reasons = [...new Set(kept.map((l) => l.reason))];
   const effects = [...new Map(check.effects.map((e) => [`${e.kind} ${e.url ?? e.title ?? e.message ?? ""}`, e])).values()];
   const looks = check.looks.map((l) => ({
-    id: l.id, flow: l.flow, step: l.step, state: l.state, reason: l.reason, pixels: l.pixels, block: l.block, line: l.line, missing: l.text.missing, extra: l.text.extra, size: l.size,
+    id: l.id, flow: l.flow, step: l.step, state: l.state, reason: l.reason, pixels: l.pixels, block: l.block, line: l.line, spot: l.spot, missing: l.text.missing, extra: l.text.extra, size: l.size,
     a: picture(l, "original"), b: picture(l, "port"), d: picture(l, "difference"),
   }));
   const first = Math.max(0, looks.findIndex((l) => l.state === "different") < 0 ? looks.findIndex((l) => l.state === "accepted") : looks.findIndex((l) => l.state === "different"));
@@ -84,7 +84,7 @@ ${item("Original", `Electron ${esc(check.recorded.electron)}, Chromium ${esc(che
 ${check.errors.length ? item("The original threw", check.errors.map(esc).join("<br>")) : ""}
 ${item("Window", `${check.window.width} × ${check.window.height} at ${check.window.scale}×, on a fake clock`)}
 ${check.hosts?.length ? item("Went online", check.hosts.map(esc).join(", ")) : ""}
-${item("A screen differs when", `its words differ, more than ${check.limits.pixels}% of its pixels differ, or more than ${check.limits.block}% of any 12 pt square does, or a straight line of ${check.limits.line} pt does${check.loosened.length ? ". <strong>These limits were loosened for this port.</strong>" : ""}`)}
+${item("A screen differs when", `its words differ, more than ${check.limits.pixels}% of its pixels differ, or more than ${check.limits.block}% of any 12 pt square does, or a straight line of ${check.limits.line} pt or a solid spot of ${check.limits.spot} × ${check.limits.spot} pt does${check.loosened.length ? ". <strong>These limits were loosened for this port.</strong>" : ""}`)}
 </dl></section>
 </main>
 <script type="application/json" id="data">${JSON.stringify({ looks, first }).replaceAll("<", "\\u003c")}</script>

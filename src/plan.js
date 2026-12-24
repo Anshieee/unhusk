@@ -12,8 +12,13 @@ export const ACTION_MS = 630;
 export const KEYS = { Enter: 13, Tab: 9, Escape: 27, Backspace: 8, Delete: 46, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, Space: 32 };
 
 const UNITS = { ms: 1, s: 1000, m: 60000, h: 3600000 };
-/** Percent of all pixels and of the worst 12 pt square that may differ, and points of the longest straight wrong line. */
-export const LIMITS = { pixels: 1, block: 15, line: 16 };
+/**
+ * Percent of all pixels and of the worst 12 pt square that may differ, points of the longest
+ * straight wrong line, and points of the side of the largest solid wrong square.
+ */
+export const LIMITS = { pixels: 1, block: 12, line: 16, spot: 2 };
+/** The limits that are lengths and not percents. */
+export const LENGTHS = ["line", "spot"];
 const NAMED = /^(click|double-click|hover) (\S+)$/;
 
 export function parseStep(raw) {
@@ -32,7 +37,7 @@ export function parseStep(raw) {
 export const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "flow";
 
 const FIELDS = { app: "string", page: "string", electron: "string", window: "object", clock: "string", timezone: "string", locale: "string", dark: "boolean", port: "object", measure: "object", targets: "object", flows: "object", limits: "object" };
-const INSIDE = { window: { width: "number", height: "number", scale: "number", match: "string" }, port: { check: "string", release: "string", args: "object" }, measure: { electron: "string", port: "object" }, limits: { pixels: "number", block: "number", line: "number" } };
+const INSIDE = { window: { width: "number", height: "number", scale: "number", match: "string" }, port: { check: "string", release: "string", args: "object" }, measure: { electron: "string", port: "object" }, limits: { pixels: "number", block: "number", line: "number", spot: "number" } };
 
 /** A typo must never quietly switch something off, so unknown and mistyped fields are refused. */
 function shape(value, fields, where) {
@@ -67,7 +72,7 @@ export function loadPlan(file) {
   if (new Set(flows.map((f) => f.slug)).size !== flows.length) throw new Problem("two flows have the same name once spaces and signs are removed");
   const w = p.window ?? {};
   const limits = { ...LIMITS, ...p.limits };
-  for (const [k, v] of Object.entries(limits)) if (!(v >= 0 && (k === "line" || v <= 100))) throw new Problem(`limit "${k}" must be ${k === "line" ? "0 or more points" : "between 0 and 100"}, got ${v}`);
+  for (const [k, v] of Object.entries(limits)) if (!(v >= 0 && (LENGTHS.includes(k) || v <= 100))) throw new Problem(`limit "${k}" must be ${LENGTHS.includes(k) ? "0 or more points" : "between 0 and 100"}, got ${v}`);
   for (const [k, v] of [["width", w.width], ["height", w.height]]) if (v !== undefined && !(Number.isInteger(v) && v > 0)) throw new Problem(`window ${k} must be a whole number of points, got ${v}`);
   if (w.scale !== undefined && ![1, 2, 3].includes(w.scale)) throw new Problem(`window scale must be 1, 2 or 3, got ${w.scale}`);
   if (Number.isNaN(Date.parse(p.clock ?? "2026-01-01T12:00:00Z"))) throw new Problem(`clock must be a date, got ${p.clock}`);

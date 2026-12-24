@@ -122,10 +122,10 @@ test("an edited recording, a changed plan and a changed app are refused", async 
 
 test("looser limits do not need a new recording", async () => {
   const p = project();
-  p.edit((x) => (x.limits = { pixels: 100, block: 100, line: 1000 }));
+  p.edit((x) => (x.limits = { pixels: 100, block: 100, line: 1000, spot: 1000 }));
   const r = await run(p, "missing button");
   assert.equal(r.verdict, "same");
-  assert.deepEqual(r.loosened, ["pixels", "block", "line"]);
+  assert.deepEqual(r.loosened, ["pixels", "block", "line", "spot"]);
   assert.match(fs.readFileSync(report(p.plan()), "utf8"), /limits were loosened/);
   assert.equal((await run(p, "wrong word")).verdict, "different");
 });

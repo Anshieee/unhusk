@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { comparePixels, compareText } from "./diff.js";
-import { LIMITS } from "./plan.js";
+import { LENGTHS, LIMITS } from "./plan.js";
 import { decode, encode } from "./png.js";
 import { look } from "./port.js";
 import { openRecording } from "./record.js";
@@ -11,7 +11,8 @@ const listFile = (plan) => `${plan.accepted}.json`;
 export const loadAccepted = (plan) => (fs.existsSync(listFile(plan)) ? readJson(listFile(plan)) : {});
 const keep = (plan, id, side) => path.join(plan.accepted, `${id.replaceAll("/", "-")}.${side}.png`);
 
-const wrong = (px, limits) => px.pixels > limits.pixels || px.block > limits.block || px.line >= limits.line;
+/** Lengths count from their limit on, percents above it. Nothing wrong is never too much. */
+const wrong = (px, limits) => Object.keys(LIMITS).some((k) => (LENGTHS.includes(k) ? px[k] > 0 && px[k] >= limits[k] : px[k] > limits[k]));
 
 /**
  * An acceptance keeps both pictures it was given for. It holds only while the original and the

@@ -85,7 +85,7 @@ A target is a CSS selector in the original and an element `.key("new")` in the p
 
 ## What a green check does not mean
 
-It means the screens you recorded show the same words and nearly the same pixels: a button one point off or a flat grey 12 steps of 255 off is already red. It says nothing about the tray, menus, sound, animations, screen readers, or a screen you did not record. Every report ends with that list, and with the code your flows never reached.
+It means the screens you recorded show the same words and nearly the same pixels: a button one point off or a flat colour 9 steps of 255 off is already red. It says nothing about the tray, menus, sound, animations, screen readers, or a screen you did not record. Every report ends with that list, and with the code your flows never reached.
 
 unhusk is young. It has been tried on two small apps on one Mac; on Linux only recording has been tried, and on Windows nothing. [All known limits](docs/limits.md), and [how it works](docs/how-it-works.md).
 

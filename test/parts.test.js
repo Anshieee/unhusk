@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { size } from "../src/measure.js";
 import { comparePixels, compareText } from "../src/diff.js";
-import { loadPlan, parseStep, slug } from "../src/plan.js";
+import { LIMITS, loadPlan, parseStep, slug } from "../src/plan.js";
 import { decode, encode } from "../src/png.js";
 import { script, visible } from "../src/port.js";
 import { scan } from "../src/scan.js";
@@ -15,6 +15,12 @@ const canvas = (w, h, rgb = [255, 255, 255]) => {
   for (let i = 0; i < data.length; i += 4) data.set(rgb, i);
   return { width: w, height: h, data };
 };
+/** Pixels for which `inside(x, y)` says yes. */
+const draw = (img, inside, rgb) => {
+  for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) if (inside(x, y)) img.data.set(rgb, (y * img.width + x) * 4);
+  return img;
+};
+const fails = (px) => px.pixels > LIMITS.pixels || px.block > LIMITS.block || px.line >= LIMITS.line || px.spot >= LIMITS.spot;
 const rect = (img, x, y, w, h, rgb) => {
   for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) img.data.set(rgb, (j * img.width + i) * 4);
   return img;
@@ -94,6 +100,21 @@ test("a flat colour may be 8 steps off, whatever the colour", () => {
       assert.equal(comparePixels(canvas(40, 40, rgb), canvas(40, 40, off(8)), 2).pixels, 0, `${rgb} ${c}`);
       assert.ok(comparePixels(canvas(40, 40, rgb), canvas(40, 40, off(9)), 2).pixels > 50, `${rgb} ${c}`);
     }
+});
+
+test("small marks count: a chevron, a dot, a lost round corner", () => {
+  const page = () => canvas(200, 200), ink = [60, 60, 60];
+  // Two strokes, a point and a half thick, 12 pt wide together.
+  const to = (x, y, [x1, y1, x2, y2]) => {
+    const t = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2)));
+    return Math.hypot(x - x1 - t * (x2 - x1), y - y1 - t * (y2 - y1));
+  };
+  const chevron = draw(page(), (x, y) => Math.min(to(x + 0.5, y + 0.5, [84, 92, 96, 104]), to(x + 0.5, y + 0.5, [96, 104, 108, 92])) <= 1.5, ink);
+  assert.ok(fails(comparePixels(chevron, page(), 2)));
+  assert.ok(fails(comparePixels(draw(page(), (x, y) => Math.hypot(x - 90, y - 90) <= 5, [220, 30, 30]), page(), 2)));
+  const box = (r) => draw(page(), (x, y) => x >= 40 && x < 160 && y >= 40 && y < 100 && Math.hypot(Math.max(40 + r - x - 0.5, x + 0.5 - 160 + r, 0), Math.max(40 + r - y - 0.5, y + 0.5 - 100 + r, 0)) <= Math.max(r, 0.8), ink);
+  assert.ok(fails(comparePixels(box(16), box(0), 2)));
+  assert.ok(!fails(comparePixels(box(16), box(15), 2)));
 });
 
 test("size counts every file once and leaves out what is skipped", () => {
