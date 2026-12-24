@@ -34,8 +34,8 @@ export function parseStep(raw) {
   throw new Problem(`cannot read step "${raw}". Steps are: click NAME, double-click NAME, hover NAME, type TEXT, press KEY, wait 5s`);
 }
 
-/** A name for a folder, in any script. */
-export const slug = (s) => s.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "flow";
+/** A name for a folder, in any script. A small İ is written with a dot that nobody can type, and no system takes a very long name. */
+export const slug = (s) => [...s.normalize("NFC").toLowerCase().replaceAll("i\u0307", "i").replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")].slice(0, 60).join("").replace(/^-|-$/g, "") || "flow";
 
 const FIELDS = { app: "string", page: "string", electron: "string", window: "object", clock: "string", timezone: "string", locale: "string", dark: "boolean", port: "object", measure: "object", targets: "object", flows: "object", limits: "object" };
 const INSIDE = { window: { width: "number", height: "number", scale: "number", match: "string" }, port: { check: "string", release: "string", args: "list" }, measure: { electron: "string", port: "list" }, limits: { pixels: "number", block: "number", line: "number", spot: "number" } };

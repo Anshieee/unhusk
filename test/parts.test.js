@@ -35,7 +35,9 @@ test("steps", () => {
   for (const bad of ["clik start", "click", "wait 5", "wait soon", "press", 4]) assert.throws(() => parseStep(bad), /step/);
   for (const bad of ["press Ctrl+S", "press F5"]) assert.throws(() => parseStep(bad), /not supported yet/);
   assert.equal(slug("Resume at 24:05!"), "resume-at-24-05");
-  assert.deepEqual(["Ürün ekle", "データを 追加", "!?"].map(slug), ["ürün-ekle", "データを-追加", "flow"]);
+  assert.deepEqual(["Ürün ekle", "データを 追加", "!?", "İLERİ"].map(slug), ["ürün-ekle", "データを-追加", "flow", "ileri"]);
+  // No system takes a name of more than 255 bytes, and a letter can need four.
+  assert.equal(slug("ü".repeat(300)), "ü".repeat(60));
 });
 
 test("a plan with a mistake says which", () => {
