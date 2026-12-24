@@ -8,7 +8,7 @@ import { Problem, bold, dim, green, red, table, yellow } from "./util.js";
 const HELP = `unhusk: record an Electron app, then check and measure its Rune port.
 
   unhusk scan [APP]              list the Electron APIs an app uses and what Rune has for each
-  unhusk init APP                write unhusk.json for an app
+  unhusk init APP                write unhusk.json for an app (--force: again)
   unhusk record                  run the Electron app and record every flow
   unhusk check                   run the same flows on the port and compare
   unhusk accept ID --reason "…"  keep a difference on purpose
@@ -44,7 +44,7 @@ export async function main(argv) {
       case "init": {
         if (!rest[0]) throw new Problem("which app? unhusk init path/to/electron-app");
         const { init } = await import("./init.js");
-        return await init(path.resolve(v.C), path.resolve(rest[0]), v.force, log), 0;
+        return await init(path.resolve(v.C), path.resolve(v.C, rest[0]), v.force, log), 0;
       }
       case "record": {
         const p = plan();
@@ -91,6 +91,7 @@ export async function main(argv) {
     }
   } catch (e) {
     if (e instanceof Problem || e.code?.startsWith?.("ERR_PARSE_ARGS")) return console.error(`${red("unhusk:")} ${e.message}`), 2;
-    throw e;
+    // Not 1: that would say that the port differs.
+    return console.error(`${red("unhusk stopped because of a mistake in unhusk itself.")} Please report it: https://github.com/fatihuzuntas/unhusk/issues\n${e?.stack ?? e}`), 2;
   }
 }
