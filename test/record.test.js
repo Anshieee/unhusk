@@ -124,7 +124,8 @@ test("a recording that fails leaves the old one alone", async () => {
 
 test("errors of the app itself are kept", () => {
   for (const said of ["broken on purpose", "main process: Error: rejected on purpose"]) assert.ok(lock.errors.some((e) => e.includes(said)), JSON.stringify(lock.errors));
-  assert.equal(lock.errors.length, 2, JSON.stringify(lock.errors));
+  // Electron says so itself when it notices that a question will never be answered. That may be too late.
+  assert.equal(lock.errors.filter((e) => !e.includes("reply was never sent")).length, 2, JSON.stringify(lock.errors));
 });
 
 test("the hosts and functions of both processes are listed", () => {

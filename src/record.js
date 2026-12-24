@@ -6,11 +6,27 @@ import path from "node:path";
 import { planKey } from "./plan.js";
 import { Problem, bold, dim, homeAt, pool, readJson, sha256, walk, writeJson, yellow } from "./util.js";
 
+/** Electron's major version, from the file that comes with it. Infinity when there is none. */
+function major(electron) {
+  for (let i = 0, d = path.dirname(electron); i < 4; i++, d = path.dirname(d)) {
+    const file = path.join(d, "version");
+    if (fs.existsSync(file)) return Number.parseInt(fs.readFileSync(file, "utf8").replace(/^v/, ""), 10) || Infinity;
+  }
+  return Infinity;
+}
+
 /**
- * On Linux a hidden window is never drawn. This gives Electron a screen that exists only in memory.
- * It has to be given a size: without one it is a single pixel wide, and so is every window.
+ * The command that starts Electron. On Linux a hidden window is never drawn, so Electron gets a
+ * screen that exists only in memory. It has to be given a size: without one it is a single pixel
+ * wide, and so is every window. Electron 42 and older hang on it and get theirs from xvfb.
  */
-const headless = (scale) => ["--ozone-platform=headless", `--ozone-override-screen-size=${1920 * scale},${1080 * scale}`, "--disable-gpu"];
+function command(electron, scale) {
+  const [w, h] = [1920 * scale, 1080 * scale];
+  if (process.platform !== "linux") return [electron];
+  if (major(electron) > 42) return [electron, "--ozone-platform=headless", `--ozone-override-screen-size=${w},${h}`, "--disable-gpu"];
+  // Flows start at the same moment, and each looks for a free display from a number of its own.
+  return ["xvfb-run", "-a", "-n", String(100 + Math.floor(Math.random() * 9000)), "-s", `-screen 0 ${w}x${h}x24`, electron, "--ozone-platform=x11", "--disable-gpu"];
+}
 
 export function findElectron(plan) {
   if (plan.electron) return plan.electron;
@@ -34,6 +50,7 @@ const advise = (said) => ADVICE.filter(([re]) => re.test(said)).map(([, what]) =
 /** Starts the app under the recorder once. Every run gets an empty profile, so nothing carries over. */
 export function runApp(plan, extra, signal) {
   const electron = findElectron(plan);
+  if (major(electron) < 30) throw new Problem(`unhusk needs Electron 30 or newer, and this is ${major(electron)}. Most apps also run in a newer one: set "electron" in unhusk.json to it`);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-"));
   const job = {
     app: plan.app, page: plan.page, profile: path.join(tmp, "profile"), clock: plan.clock, timezone: plan.timezone, locale: plan.locale, dark: plan.dark,
@@ -43,9 +60,10 @@ export function runApp(plan, extra, signal) {
   const home = path.join(tmp, "home");
   fs.mkdirSync(home);
   fs.writeFileSync(path.join(tmp, "job.json"), JSON.stringify(job));
-  const flags = [`--force-device-scale-factor=${plan.window.scale}`, "--force-color-profile=srgb", "--disable-renderer-backgrounding", `--lang=${plan.locale}`, "--use-mock-keychain", "--password-store=basic", ...(process.platform === "linux" ? headless(plan.window.scale) : [])];
+  const flags = [`--force-device-scale-factor=${plan.window.scale}`, "--force-color-profile=srgb", "--disable-renderer-backgrounding", `--lang=${plan.locale}`, "--use-mock-keychain", "--password-store=basic"];
+  const [program, ...args] = command(electron, plan.window.scale);
   return new Promise((resolve, reject) => {
-    const p = spawn(electron, [...flags, path.join(import.meta.dirname, "recorder/main.mjs")], {
+    const p = spawn(program, [...args, ...flags, path.join(import.meta.dirname, "recorder/main.mjs")], {
       env: { ...process.env, ...homeAt(home), TZ: plan.timezone, UNHUSK_JOB: path.join(tmp, "job.json"), ELECTRON_RUN_AS_NODE: undefined, NODE_ENV: "production" }, stdio: ["ignore", "pipe", "pipe"],
     });
     const kill = () => p.kill();
@@ -53,13 +71,15 @@ export function runApp(plan, extra, signal) {
     let out = "", err = "";
     p.stdout.on("data", (d) => (out += d));
     p.stderr.on("data", (d) => (err = (err + d).slice(-4000)));
-    p.on("error", (e) => reject(new Problem(`could not start ${electron}: ${e.message}`)));
+    p.on("error", (e) => reject(new Problem(program === "xvfb-run" ? `Electron ${major(electron)} needs xvfb to run unseen on Linux. Install it (on Ubuntu: sudo apt install xvfb), or use Electron 43 or newer` : `could not start ${electron}: ${e.message}`)));
     p.on("close", (code) => {
       signal?.removeEventListener("abort", kill);
       fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
       const said = out.split("\n").filter((l) => l.startsWith("unhusk {")).map((l) => JSON.parse(l.slice(7))).at(-1);
       if (said?.done) resolve(said);
-      else reject(new Problem(said?.error ?? `${advise(err) || `the app stopped (code ${code}) before the recording ended`}\n${err.trim().split("\n").slice(-6).join("\n")}`));
+      // xvfb-run puts the errors of the program into its output.
+      const last = err.trim() || out.trim();
+      if (!said?.done) reject(new Problem(said?.error ?? `${advise(last) || `the app stopped (code ${code}) before the recording ended`}\n${last.split("\n").slice(-6).join("\n")}`));
     });
   });
 }

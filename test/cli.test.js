@@ -41,6 +41,11 @@ test("record leaves files alone that it did not write", () => {
   assert.equal(fs.readFileSync(path.join(dir, "recording/song.txt"), "utf8"), "la");
 });
 
+test("an Electron that is too old is refused by its number", () => {
+  const dir = folder("old", { "app/package.json": {}, "unhusk.json": { ...plan, electron: "dist/electron" }, "dist/electron": "", "dist/version": "28.3.3" });
+  assert.match(unhusk("record", "-C", dir).said, /needs Electron 30 or newer, and this is 28/);
+});
+
 test("a mistake is told without a stack, and one of unhusk itself with it", () => {
   const broken = unhusk("scan", folder("broken", { "package.json": "{" }));
   assert.equal(broken.code, 2);
