@@ -217,6 +217,12 @@ test("a permission that the app asks for is noted and refused", () => {
   has(seen("reach", "clock")[1], "NotAllowedError");
 });
 
+test("the functions of a page with an address of its own are listed", () => {
+  const { unreached, elsewhere } = JSON.parse(fs.readFileSync(path.join(root, "clock/recording/lock.json"), "utf8"));
+  assert.ok(unreached.includes("home.js:5 neverCalled"), unreached.join("\n"));
+  assert.deepEqual(elsewhere, []);
+});
+
 test("the same steps give the same recording", () => {
   assert.deepEqual(seen("keys"), seen("same-keys"));
   const picture = (flow, i) => decode(fs.readFileSync(path.join(dir, "recording", flow, `${i}.png`)));

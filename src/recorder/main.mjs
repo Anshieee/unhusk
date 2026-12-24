@@ -105,13 +105,14 @@ async function run() {
   fs.writeFileSync(job.out, JSON.stringify(out, short));
   // The main process names a file by its real path, a page by the path it was opened with.
   const roots = [fs.realpathSync(job.app), job.app].map((p) => p.split(path.sep).join("/") + "/");
-  const reach = {}, minified = new Set();
+  const reach = {}, minified = new Set(), elsewhere = new Set();
   for (const take of seen.reach) {
-    const got = await take(roots).catch(() => ({ ran: {}, minified: [] }));
+    const got = await take(roots).catch(() => ({ ran: {}, minified: [], elsewhere: [] }));
     for (const [k, v] of Object.entries(got.ran)) reach[k] = reach[k] || v;
     for (const f of got.minified) minified.add(f);
+    for (const o of got.elsewhere) elsewhere.add(o);
   }
-  quit(0, { done: true, reach, minified: [...minified], hosts: [...seen.hosts].filter(Boolean).sort(), versions: { electron: process.versions.electron, chrome: process.versions.chrome } });
+  quit(0, { done: true, reach, minified: [...minified], elsewhere: [...elsewhere], hosts: [...seen.hosts].filter(Boolean).sort(), versions: { electron: process.versions.electron, chrome: process.versions.chrome } });
 }
 
 setTimeout(() => quit(1, { error: `${doing} was not over after ${job.timeout / 1000} s` }), job.timeout);
