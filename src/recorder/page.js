@@ -168,6 +168,8 @@ export class Page {
     };
     heard["Network.webSocketCreated"] = (p) => seen.hosts.add(new URL(p.url).host);
     heard["Network.loadingFinished"] = heard["Network.loadingFailed"] = (p) => open.delete(p.requestId);
+    // Electron before 35 often does not say that a script has come. A page has loaded when all of them have.
+    if (parseInt(process.versions.electron) < 35) heard["Page.loadEventFired"] = () => open.clear();
     heard["Page.fileChooserOpened"] = () => note("open-dialog");
     await this.cdp("Page.enable");
     const top = (await this.cdp("Page.getFrameTree")).frameTree.frame.id;
