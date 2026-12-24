@@ -9,7 +9,7 @@ import { openRecording, openResults } from "./record.js";
 import { Problem, pool, readJson, writeJson } from "./util.js";
 
 const listFile = (plan) => `${plan.accepted}.json`;
-export const loadAccepted = (plan) => (fs.existsSync(listFile(plan)) ? readJson(listFile(plan)) : {});
+export const loadAccepted = (plan) => (fs.existsSync(listFile(plan)) ? readJson(listFile(plan)) : null) ?? {};
 const keep = (plan, id, side) => path.join(plan.accepted, `${id.replaceAll("/", "-")}.${side}.png`);
 
 /** Lengths count from their limit on, percents above it. Nothing wrong is never too much. */

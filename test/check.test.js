@@ -164,6 +164,7 @@ test("the plan may live inside the app's own folder", async () => {
 
 test("an acceptance needs a reason and ends when the difference changes", async () => {
   const p = project();
+  fs.writeFileSync(path.join(p.dir, "accepted.json"), "null");
   await run(p, "wrong colour");
   assert.throws(() => accept(p.plan(), "help/0", " "), /say why/);
   assert.throws(() => accept(p.plan(), "help/9", "x"), /there is no look/);
