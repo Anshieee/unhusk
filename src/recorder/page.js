@@ -15,6 +15,29 @@ const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 /** What an evaluation says when the page it was sent to is being replaced by another. */
 const GONE = /navigated or closed|context was destroyed|Cannot find (default execution )?context|__unhusk is not defined/;
 
+// Elements as code for the page. Each looks into open shadow roots too.
+const matching = (selector) => `(function find(root) {
+  const hit = root.querySelector(${JSON.stringify(selector)});
+  if (hit) return hit;
+  for (const x of root.querySelectorAll("*")) {
+    const y = x.shadowRoot && find(x.shadowRoot);
+    if (y) return y;
+  }
+  return null;
+})(document)`;
+const under = (x, y) => `(function look(root) {
+  const h = root.elementFromPoint(${x}, ${y}), i = h?.shadowRoot && h.shadowRoot !== root && look(h.shadowRoot);
+  return i || h;
+})(document)`;
+const FOCUSED = "(function look(root) { const e = root.activeElement; return (e?.shadowRoot && look(e.shadowRoot)) || e; })(document)";
+
+/** What opens a window of the system, which nobody can look into, and the keys that open it. */
+const PANELS = [
+  { is: "select:not([multiple], [size])", keys: ["Space", ...(process.platform === "darwin" ? ["ArrowUp", "ArrowDown"] : ["Enter"])], instead: 'Go to it with "press Tab" and type the first letters of the option' },
+  { is: "input:is([type=date], [type=time], [type=month], [type=week], [type=datetime-local])", sign: true, keys: ["Space", "Enter"], instead: 'Go to it with "press Tab" and type the date' },
+  { is: "input[type=color]", keys: ["Space", "Enter"], instead: "Leave this step out" },
+];
+
 /** What was seen of all pages and of the main process. */
 export const seen = { hosts: new Set(), thrown: [], reach: [] };
 let now = 0; // Milliseconds the app has lived on the fake clock.
@@ -243,18 +266,30 @@ export class Page {
     }
   }
 
+  /**
+   * Refuses a step that would open a window of the system at this element. A date field does so only
+   * from the small sign in it. The page cannot reach that sign, but DevTools can: `ask` runs on it.
+   */
+  async refusePanel(element, who, ask, key) {
+    const is = await this.js(`((e) => ${JSON.stringify(PANELS.map((p) => p.is))}.findIndex((is) => e?.matches(is)))(${element})`);
+    const panel = PANELS[is];
+    if (!panel || (key && !panel.keys.includes(key))) return;
+    if (panel.sign && key !== "Space") {
+      const { result } = await this.cdp("Runtime.evaluate", { expression: element });
+      const { node } = await this.cdp("DOM.describeNode", { objectId: result.objectId, depth: -1, pierce: true });
+      const find = (n) => (n.attributes?.includes("-webkit-calendar-picker-indicator") ? n : [...(n.shadowRoots ?? []), ...(n.children ?? [])].map(find).find(Boolean));
+      const sign = find(node);
+      if (!sign) return;
+      const { object } = await this.cdp("DOM.resolveNode", { backendNodeId: sign.backendNodeId });
+      const said = await this.cdp("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: ask, returnByValue: true });
+      if (!said.result.value) return;
+    }
+    throw new Error(`${who} opens a panel of the system, which unhusk cannot see. ${panel.instead}`);
+  }
+
   async point(selector, name) {
     const p = await this.js(`(() => {
-      const find = (root) => {
-        const hit = root.querySelector(${JSON.stringify(selector)});
-        if (hit) return hit;
-        for (const x of root.querySelectorAll("*")) {
-          const y = x.shadowRoot && find(x.shadowRoot);
-          if (y) return y;
-        }
-        return null;
-      };
-      const e = find(document);
+      const e = ${matching(selector)};
       if (!e) return null;
       e.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
       if (!e.checkVisibility({ visibilityProperty: true })) return { hidden: true };
@@ -267,7 +302,7 @@ export class Page {
         h = i;
       }
       const through = getComputedStyle(e).pointerEvents === "none" && h?.contains(e);
-      return { x, y, panel: e.matches("select:not([multiple], [size]), input[type=color]") && e.localName, hit: !!h && (e.contains(h) || through), over: h && h.tagName.toLowerCase() + (h.id ? "#" + h.id : "") };
+      return { x, y, hit: !!h && (e.contains(h) || through), over: h && h.tagName.toLowerCase() + (h.id ? "#" + h.id : "") };
     })()`);
     if (!p) throw new Error(`target "${name}": nothing matches ${selector}`);
     if (p.hidden) throw new Error(`target "${name}" (${selector}) is hidden`);
@@ -277,6 +312,7 @@ export class Page {
 
   /** One key, down and up, as a keyboard sends it, so that handlers for keys run and not only for input. */
   async key(name) {
+    await this.refusePanel(FOCUSED, `"press ${name}"`, 'function () { return this.matches(":focus"); }', name);
     const text = { Enter: "\r", Space: " " }[name] ?? (KEYS[name] ? undefined : name);
     const upper = name.toUpperCase();
     const e = {
@@ -292,8 +328,8 @@ export class Page {
     this.begin();
     const mouse = (type, x, y, o = {}) => this.cdp("Input.dispatchMouseEvent", { type, x, y, ...o });
     if (step.target) {
-      const { x, y, panel } = await this.point(step.selector, step.target);
-      if (panel && step.do !== "hover") throw new Error(`target "${step.target}" opens a panel of the system, which unhusk cannot see.${panel === "select" ? ' Go to it with "press Tab" and type the first letters of the option' : ""}`);
+      const { x, y } = await this.point(step.selector, step.target);
+      if (step.do !== "hover") await this.refusePanel(under(x, y), `target "${step.target}"`, `function () { const r = this.getBoundingClientRect(); return ${x} >= r.left && ${x} <= r.right && ${y} >= r.top && ${y} <= r.bottom; }`);
       await mouse("mouseMoved", x, y);
       for (let n = 1; n <= { click: 1, "double-click": 2, hover: 0 }[step.do]; n++) {
         await mouse("mousePressed", x, y, { button: "left", buttons: 1, clickCount: n });

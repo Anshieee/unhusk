@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { comparePixels } from "../src/diff.js";
-import { loadPlan } from "../src/plan.js";
+import { loadPlan, parseStep } from "../src/plan.js";
 import { decode } from "../src/png.js";
 import { record, runApp } from "../src/record.js";
 
@@ -237,6 +237,15 @@ test("a recording that fails leaves the old one alone", async () => {
   }));
   assert.equal(fs.readFileSync(lockFile, "utf8"), old);
   assert.ok(!fs.existsSync(path.join(dir, "recording.new")));
+});
+
+test("a step that would open a panel of the system is refused", async () => {
+  const plan = loadPlan(path.join(root, "clock/unhusk.json"));
+  await Promise.all(Object.entries({ "press Tab, press Space": /"press Space" opens a panel.*first letters/, "click day, press Space": /"press Space" opens a panel.*type the date/, "click wide": /"wide" opens a panel.*type the date/, "click colour": /"colour" opens a panel/ }).map(async ([flow, says], i) => {
+    const shots = fs.mkdtempSync(path.join(root, "panel-"));
+    const steps = flow.split(", ").map(parseStep).map((s) => ({ ...s, selector: s.target && `#${s.target}` }));
+    await assert.rejects(runApp(plan, { steps, shots, out: path.join(shots, "seen.json") }), says);
+  }));
 });
 
 test("an app that hangs is stopped, with what it started", { skip: process.platform === "win32" }, async () => {
