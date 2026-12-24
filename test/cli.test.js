@@ -57,6 +57,16 @@ test("record leaves alone what was put into a recording, and what another progra
   assert.match(unhusk("record", "-C", folder("own", { ...files, "recording/lock.json": lock })).said, /flow "a": the app stopped/);
 });
 
+test("check and measure leave a results folder alone that is not theirs", () => {
+  const dir = folder("own-results", { "app/package.json": {}, "app/index.js": "", "unhusk.json": { ...plan, port: { check: "port", release: "port" } }, port: "", "results/report.html": "mine", "results/looks/holiday.jpg": "" });
+  for (const args of [["check"], ["measure", "--size"]]) {
+    const { code, said } = unhusk(...args, "-C", dir);
+    assert.equal(code, 2);
+    assert.match(said, /results holds files that unhusk did not write: looks, report\.html/);
+  }
+  assert.deepEqual(fs.readdirSync(path.join(dir, "results")), ["looks", "report.html"]);
+});
+
 test("what is missing is named before anything starts", () => {
   const app = { "app/package.json": { main: "dist/main.js" }, "port/Cargo.toml": "" }, port = { check: "port", release: "port" };
   const said = (name, more, command = ["record"]) => unhusk(...command, "-C", folder(name, { ...app, "unhusk.json": { ...plan, ...more } })).said;

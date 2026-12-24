@@ -74,6 +74,12 @@ test("an old result is not reported once something changed or failed", async () 
   assert.throws(() => report(p.plan()), /the port, or what unhusk\.json says about it, changed/);
   await assert.rejects(run(p, "crash"));
   assert.throws(() => report(p.plan()), /did not finish/);
+  // Nor does the page stay behind when the check does not even start.
+  await run(p);
+  const page = report(p.plan());
+  fs.appendFileSync(path.join(p.dir, "electron/index.html"), " ");
+  await assert.rejects(run(p), /Electron app changed/);
+  assert.ok(!fs.existsSync(page));
 });
 
 test("one other byte in the port, or another name in it, ends the result", async () => {

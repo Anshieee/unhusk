@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
-import { findElectron } from "./record.js";
+import { findElectron, openResults } from "./record.js";
 import { Problem, bold, dim, finallyDo, table, writeJson, yellow } from "./util.js";
 
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -74,6 +74,7 @@ export async function measure(plan, { runs = 10, sizeOnly = false }, log) {
   if (process.platform === "win32" && !sizeOnly) throw new Problem("only measure --size works on Windows yet");
   if (!Number.isInteger(runs) || runs < 1) throw new Problem("--runs must be 1 or more");
   const electron = findElectron(plan);
+  openResults(plan);
   const bundle = /^(.*?\.app)\//.exec(electron)?.[1] ?? path.dirname(electron);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "unhusk-")), profile = path.join(tmp, "profile");
   const drop = finallyDo(() => fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }));

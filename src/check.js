@@ -5,7 +5,7 @@ import { comparePixels, compareText } from "./diff.js";
 import { LENGTHS, LIMITS } from "./plan.js";
 import { decode, encode } from "./png.js";
 import { look } from "./port.js";
-import { openRecording } from "./record.js";
+import { openRecording, openResults } from "./record.js";
 import { Problem, pool, readJson, writeJson } from "./util.js";
 
 const listFile = (plan) => `${plan.accepted}.json`;
@@ -40,10 +40,11 @@ function fingerprint(plan) {
 }
 
 export async function check(plan) {
+  // Until this check ends there is no result: one that fails, or never starts, must not leave an older green one.
+  openResults(plan);
+  for (const f of ["looks", "check.json", "report.html"]) fs.rmSync(path.join(plan.results, f), { recursive: true, force: true });
   const port = fingerprint(plan);
   const rec = openRecording(plan);
-  // Until this check ends there is no result: a failed run must not leave an older green one.
-  for (const f of ["looks", "check.json", "report.html"]) fs.rmSync(path.join(plan.results, f), { recursive: true, force: true });
   const jobs = rec.flows.flatMap((flow) => flow.looks.map((seen, i) => ({ flow, seen, i })));
   const looks = await pool(jobs, 4, async ({ flow, seen, i }, _n, signal) => {
     const dir = path.join(plan.results, "looks", flow.slug);

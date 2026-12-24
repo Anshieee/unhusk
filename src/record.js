@@ -140,6 +140,21 @@ export const version = (plan) => whole(sources(plan));
 const listed = (dir) => [...walk(dir, () => false)].map((f) => path.relative(dir, f).split(path.sep).join("/")).filter((f) => f !== "lock.json" && !LITTER.test(path.posix.basename(f)));
 const hashes = (dir) => Object.fromEntries(listed(dir).map((f) => [f, sha256(fs.readFileSync(path.join(dir, f)))]));
 
+const MARK = "# Written by unhusk, which keeps its results in this folder and replaces them.\n*\n";
+/**
+ * Makes the folder for the results. The name is common, so one with other files in it is left
+ * alone. What marks it as unhusk's also keeps it out of git.
+ */
+export function openResults(plan) {
+  const mark = path.join(plan.results, ".gitignore");
+  if (!fs.existsSync(mark) || fs.readFileSync(mark, "utf8") !== MARK) {
+    const theirs = fs.existsSync(plan.results) ? fs.readdirSync(plan.results).filter((f) => !LITTER.test(f)) : [];
+    if (theirs.length) throw new Problem(`${plan.results} holds files that unhusk did not write: ${theirs.slice(0, 3).join(", ")}. unhusk keeps its own results there, so move them away first`);
+    fs.mkdirSync(plan.results, { recursive: true });
+    fs.writeFileSync(mark, MARK);
+  }
+}
+
 /** Refuses to remove files that recording did not write. */
 function spare(folder) {
   if (!fs.existsSync(folder)) return;
