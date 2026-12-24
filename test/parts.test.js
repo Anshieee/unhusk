@@ -207,10 +207,14 @@ test("a line reads the same however each side cuts it into pieces", () => {
   reads(line(0, "3", " of ", "5"), line(0, "5", " of ", "3"), false);
 });
 
-test("on a page in Hebrew or Arabic the pieces of a line may stand from right to left", () => {
-  const word = { text: "נבחרו", rect: [0, 40, 40, 17] }, pieces = ["3", "/", "5"].map((text, i) => ({ text, rect: [32 - i * 16, 0, 8, 17] }));
-  reads([...pieces, word], [...line(0, "3 / 5"), word]);
-  reads(pieces, line(0, "3 / 5"), false);
+test("where a line runs from right to left, its pieces may stand so", () => {
+  const pieces = (more) => ["3", "/", "5"].map((text, i) => ({ text, rect: [32 - i * 16, 0, 8, 17], ...more })), word = { text: "נבחרו", rect: [0, 40, 40, 17] };
+  reads(pieces({ rtl: true }), line(0, "3 / 5"));
+  reads([...pieces(), { text: "נבחרו", rect: [40, 0, 40, 17] }], line(0, "3 / 5 נבחרו"));
+  reads(pieces(), line(0, "3 / 5"), false);
+  // One such word elsewhere on the screen, as in a list of languages, says nothing about this line.
+  reads([...pieces(), word], [...line(0, "3 / 5"), word], false);
+  reads([...pieces(), word], [{ text: "3 / 5", rect: [0, 0, 90, 20] }, word], false);
 });
 
 test("characters that take no room do not count", () => {

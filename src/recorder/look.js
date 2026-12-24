@@ -41,6 +41,8 @@
   };
   /** Child nodes as they are drawn: through open shadow roots and slots. */
   const drawn = (e) => (e.shadowRoot ? e.shadowRoot.childNodes : e.tagName === "SLOT" && e.assignedNodes().length ? e.assignedNodes() : e.childNodes);
+  /** Whether the pieces of a line begin at the right here. */
+  const rtl = (c) => c.direction === "rtl" || undefined;
   /** Text a stylesheet puts before or after an element. Counters are not read. */
   const added = (e, where) => {
     const c = getComputedStyle(e, where);
@@ -52,7 +54,7 @@
       said += part.slice(1, -1).replace(/\\(.)/g, "$1");
     }
     // It has no box of its own that a script could ask for. Placed freely, it may be anywhere.
-    if (clean(said)) text.push({ text: cased(clean(said), e, c.textTransform), rect: /absolute|fixed/.test(c.position) ? undefined : box(e.getBoundingClientRect()) });
+    if (clean(said)) text.push({ text: cased(clean(said), e, c.textTransform), rect: /absolute|fixed/.test(c.position) ? undefined : box(e.getBoundingClientRect()), rtl: rtl(c) });
   };
   /** Words a control shows that are not text in the page. */
   const label = (e) => {
@@ -87,7 +89,7 @@
       const bg = c.backgroundColor !== "rgba(0, 0, 0, 0)" || c.backgroundImage !== "none";
       const icon = ["::before", "::after"].some((p) => !["none", "normal", '""'].includes(getComputedStyle(e, p).content));
       const paints = bg || edges.some((x) => x[0]) || icon || /^(img|svg|canvas|video|input|textarea|select|progress)$/i.test(e.tagName);
-      if (/^(input|textarea|select)$/i.test(e.tagName) && clean(label(e))) text.push({ text: clean(label(e)), rect: box(r) });
+      if (/^(input|textarea|select)$/i.test(e.tagName) && clean(label(e))) text.push({ text: clean(label(e)), rect: box(r), rtl: rtl(c) });
       const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
       if (paints || own || e.onclick || c.cursor === "pointer")
         elements.push({
@@ -116,7 +118,7 @@
       const g = document.createRange();
       g.selectNodeContents(n);
       const q = g.getBoundingClientRect();
-      if (inside(q, flow)) text.push({ text: cased(clean(n.data), n.parentElement ?? e, c.textTransform, ahead), rect: box(q) });
+      if (inside(q, flow)) text.push({ text: cased(clean(n.data), n.parentElement ?? e, c.textTransform, ahead), rect: box(q), rtl: rtl(c) });
     }
     if (here) added(e, "::after");
     if (apart) before = " ";

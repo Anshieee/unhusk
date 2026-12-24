@@ -106,6 +106,12 @@ test("a text in capitals is read with the letters that the browser draws", () =>
   assert.ok(t.includes("Istanbul Sign-In (Once) File.Txt Don't|F|ou|nd|3|items"), t);
 });
 
+test("texts that run from right to left say so", () => {
+  const right = seen("keys")[0].text.filter((t) => t.rtl);
+  assert.deepEqual(right.map((t) => t.text), ["7", "/", "9"]);
+  assert.ok(right[0].rect[0] > right[2].rect[0], JSON.stringify(right));
+});
+
 test("words the browser adds are read", () => {
   const t = words(seen("keys")[0]);
   for (const x of ["Izmir", "Submit", "03/05/2024", "02:30 PM", "March 2024", "03/05/2024, 02:30 PM"]) assert.ok(t.includes(x), `${x} is not in ${t.join("|")}`);
