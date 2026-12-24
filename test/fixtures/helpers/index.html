@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>body { font: 14px Helvetica; margin: 10px } p { margin: 4px 0 } webview { width: 200px; height: 80px }</style>
+<button id="add">Add</button> <button id="ask">Ask</button>
+<p id="sum">No sum</p><p id="state">No news</p><p id="view">Not ready</p>
+<webview src="inner.html"></webview>
+<script>
+  const $ = (id) => document.getElementById(id), view = document.querySelector("webview");
+  api.hear((text) => ($("state").textContent = text));
+  view.addEventListener("dom-ready", () => ($("view").textContent = "Ready"));
+  $("add").onclick = async () => ($("sum").textContent = `The sum is ${await api.sum([1, 2, 3])}`);
+  $("ask").onclick = async () => ($("view").textContent = await view.executeJavaScript("document.body.innerText"));
+</script>

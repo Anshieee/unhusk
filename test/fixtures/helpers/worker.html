@@ -1,0 +1,8 @@
+<!doctype html>
+<script>
+  const { ipcRenderer } = require("electron");
+  const time = () => new Date().toISOString().slice(11, 19);
+  ipcRenderer.on("sum", (_event, list) => setTimeout(() => ipcRenderer.send("sum", list.reduce((a, b) => a + b)), 200));
+  let n = 0;
+  setInterval(() => ipcRenderer.send("state", `${++n} minutes at ${time()}`), 60000);
+</script>

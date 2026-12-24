@@ -65,13 +65,16 @@ app.on("web-contents-created", (_e, wc) => {
 });
 
 const address = (win) => win.webContents.getURL();
-/** The window to record: the first one that has loaded its page. */
+/** The window to record: the first one that has loaded its page and is shown. */
 async function mainWindow() {
+  let hidden = 0; // Tenths of a second since one is there that the app keeps hidden.
   const open = () => windows.filter((w) => !/^(about:blank)?$/.test(address(w)));
   const right = () => open().filter((w) => !job.window || address(w).includes(job.window));
   for (let i = 0; i < job.patience * 10; i++) {
     if (i === 20 && !windows.length) for (const t of trays) t.emit("click", {}, t.getBounds(), { x: 0, y: 0 });
-    const win = right().find((w) => !w.webContents.isLoading());
+    const loaded = right().filter((w) => !w.webContents.isLoading());
+    // One that no one sees may only work for another, which opens in a moment.
+    const win = loaded.find((w) => w.isVisible()) ?? (loaded.length && ++hidden > 5 ? loaded[0] : null);
     if (win) return win;
     await nap(100);
   }

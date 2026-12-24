@@ -67,6 +67,7 @@ before(async () => {
   fs.writeFileSync(path.join(root, "large/app/many.js"), Array.from({ length: 5000 }, (_, i) => `function many${i}() {}`).join("\n"));
   fs.appendFileSync(path.join(root, "large/app/index.html"), '<script src="many.js"></script>');
   const many = record(loadPlan(large), () => {});
+  const helpers = recorded("helpers", { window: { width: 300, height: 200 }, targets: { add: "#add", ask: "#ask" }, flows: { ask: ["click add", "wait 5m", "click ask"] } });
   const tray = recorded("tray", { window: { width: 200, height: 100 }, timezone: "Asia/Tokyo", flows: { start: ["wait 1s"] } });
   await recorded("app", {
     window: { width: 300, height: 480 },
@@ -76,7 +77,7 @@ before(async () => {
       reach: ["click reach"], throws: ["click throw"], long: ["wait 1h"], save: ["wait 1s", "click save"], time: ["wait 5s", "click time"], next: ["wait 10s", "click next", "wait 3s"], soon: ["click soon", "wait 5s"], never: ["click never"],
     },
   });
-  await Promise.all([tray, clock, many]);
+  await Promise.all([tray, clock, many, helpers]);
   lock = JSON.parse(fs.readFileSync(path.join(dir, "recording/lock.json"), "utf8"));
 });
 after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -162,6 +163,8 @@ test("of several windows the right one is recorded, and what went wrong names th
 });
 
 const has = (look, ...all) => all.forEach((x) => assert.ok(words(look).includes(x), `"${x}" is not in ${words(look).join(" | ")}`));
+
+test("a window that no one sees is not the one to record", () => has(seen("ask", "helpers")[0], "Add"));
 
 test("a page that opens by itself opens when it was asked to, with no frame in it either", () => assert.deepEqual(words(seen("leave", "clock")[2]), ["Opened at 12:00:02", "8 seconds"]));
 

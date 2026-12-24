@@ -26,11 +26,11 @@ A green check means: on the screens you recorded, the port shows the same words 
 
 **It cannot record every app.** Known gaps in 0.1:
 
-- One window at a time. If the app opens several, choose one with `window.match`. An app that uses `BaseWindow` instead of `BrowserWindow` cannot be recorded.
+- One window at a time: the first that the app shows, or the one that `window.match` names. An app that uses `BaseWindow` instead of `BrowserWindow` cannot be recorded.
 - A menu bar app whose window comes from a click on the tray icon works if the window opens on `click`. Otherwise point `page` at the window's HTML file, and note that the main process does not run then.
 - Drag and drop, right clicks, scrolling, key combinations and file dialogs have no step yet. Neither have the panels that belong to the system: the menu of a `<select>`, and the pickers for a date or a colour. A step that would open one is refused. Go to the field with `press Tab` and type the date, or the first letters of the option.
 - The recording is not a sandbox. An app that deletes files or calls a server does so while it is recorded.
-- The main process, web workers, `<webview>`, video and frames that are sandboxed or from another site keep the real clock. Before Electron 35, all frames do. A long `wait` gives them about a second of it, so an app that counts time in its main process hardly gets further.
+- The main process, web workers, video and frames that are sandboxed or from another site keep the real clock. Before Electron 35, all frames do. A long `wait` gives them about a second of it, so an app that counts time in its main process hardly gets further.
 - What the app picks at random is different in each recording.
 - While it is recorded, `app.isPackaged` is false. An app that loads its page from a development server because of that needs the server.
 - Camera, microphone, screen recording and the like are refused, as if the person had said no.

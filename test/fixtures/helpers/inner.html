@@ -1,0 +1,7 @@
+<!doctype html>
+<style>body { font: 14px Helvetica; background: #ffcc00 }</style>
+<p></p>
+<script>
+  let n = 0;
+  setInterval(() => (document.querySelector("p").textContent = `${innerWidth} wide, ${++n} minutes`), 60000);
+</script>
